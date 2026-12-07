@@ -102,8 +102,8 @@ function parseBlog(raw: string): BlogPost {
     !asText(data.intro) ||
     !asText(data.intro_caption) ||
     introTimestamp === null ||
-    parsedSections.length < 4 ||
-    parsedSections.length > 6 ||
+    parsedSections.length < 3 ||
+    parsedSections.length > 8 ||
     parsedSections.some((section) =>
       !section.toc_title ||
       !section.heading ||
@@ -130,23 +130,39 @@ function parseBlog(raw: string): BlogPost {
   };
 }
 
-async function generateBlog(youtubeUrl: string, style: string): Promise<BlogPost> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY 환경 변수가 설정되지 않았습니다.");
-  }
+const briefingSchema = {
+  type: Type.OBJECT,
+  properties: {
+    subject: { type: Type.STRING, description: "이 영상이 무엇을 보여 주는지 한 문단" },
+    audience_value: { type: Type.STRING, description: "누가 보면 무엇을 얻게 되는지" },
+    story_arc: { type: Type.STRING, description: "처음-중간-끝의 흐름" },
+    concrete_details: { type: Type.STRING, description: "이름, 숫자, 재료, 순서, 주장 같은 세부 사실" },
+    moments: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          timestamp_seconds: { type: Type.NUMBER, description: "그 장면의 시간(초)" },
+          what_happens: { type: Type.STRING, description: "그 순간에 실제로 보이는 것" },
+          why_it_matters: { type: Type.STRING, description: "글에서 이 장면이 필요한 이유" },
+        },
+        required: ["timestamp_seconds", "what_happens", "why_it_matters"],
+      },
+    },
+  },
+  required: ["subject", "audience_value", "story_arc", "concrete_details", "moments"],
+};
 
-  const ai = new GoogleGenAI({ apiKey });
-  const prompt = `당신은 전문 블로그 에디터입니다. 제공된 유튜브 영상을 분석해 독자가 읽기 좋은 블로그 글로 재구성해주세요.
+function clipRequest(value: string): string {
+  return value.replace(/\s+/g, " ").trim().slice(0, 800);
+}
 
-- 작성 문체/스타일: ${style}
-
-규칙:
-1. 도입부(intro)에는 영상의 핵심 내용을 소개하고, 글 상단에 들어갈 대표 이미지(intro_timestamp_seconds)와 캡션(intro_caption)을 정하세요.
-2. 본문은 흐름에 맞게 4~6개의 섹션(sections)으로 나누세요.
-3. timestamp_seconds와 intro_timestamp_seconds는 영상 안에 실제로 있는 장면의 시간(초)이어야 하며, 0 이상이어야 합니다.
-4. 본문은 한국어로 자연스럽고 가독성 있게 작성하세요.`;
-
+async function generateText(
+  ai: GoogleGenAI,
+  youtubeUrl: string,
+  prompt: string,
+  responseSchema: object,
+): Promise<string> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -163,20 +179,61 @@ async function generateBlog(youtubeUrl: string, style: string): Promise<BlogPost
         ],
         config: {
           responseMimeType: "application/json",
-          responseSchema: blogSchema,
+          responseSchema,
           temperature: 0.4,
         },
       });
       if (!response.text) throw new Error("Gemini 응답이 비어 있습니다.");
-      return parseBlog(response.text);
+      return response.text;
     } catch (error) {
       lastError = error;
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
-
   const message = lastError instanceof Error ? lastError.message : "영상 분석에 실패했습니다.";
   throw new Error(message);
+}
+
+async function generateBlog(youtubeUrl: string, style: string, writingRequest: string): Promise<BlogPost> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY 환경 변수가 설정되지 않았습니다.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const requestLine = writingRequest
+    ? writingRequest
+    : "별도 요청 없음. 영상 자체의 이야기에 맞춰 읽고 싶은 블로그 글로 쓴다.";
+
+  let briefing = "";
+  try {
+    briefing = await generateText(
+      ai,
+      youtubeUrl,
+      `영상을 끝까지 보고, 글을 쓰기 전에 사실만 정리하세요. 장면 시간을 지어내지 마세요.
+전체 주제, 시청자가 얻는 것, 처음-중간-끝 흐름, 구체적인 세부 사실, 그리고 글에 쓸 만한 장면 6~10개를 시간 순서대로 적으세요.`,
+      briefingSchema,
+    );
+  } catch {
+    briefing = "";
+  }
+
+  const prompt = `당신은 한국어 블로그 에디터입니다. 이미 영상을 파악한 기록을 바탕으로, 사람이 발행한 블로그 글처럼 쓰세요. 메모, 개조식, 시간 나열은 피합니다.
+
+- 문체: ${style}
+- 작성 요청: ${requestLine}
+- 영상 파악 기록:
+${briefing || "기록 없음. 영상을 직접 보고 전체 주제와 세부 사실을 파악한 뒤 쓰세요."}
+
+글 규칙:
+1. intro는 빈 줄로 구분된 두 문단입니다. 첫 문단은 독자가 이 글을 읽을 이유를, 둘째 문단은 영상 전체에서 가져갈 내용을 풀어 씁니다.
+2. 각 section.content는 빈 줄로 구분된 2~3문단입니다. 파악 기록의 세부 사실을 문장 안에 녹이고, 그 장면 사진이 왜 여기 있는지 본문과 이어지게 씁니다.
+3. heading과 toc_title은 블로그 소제목처럼 씁니다. 기본은 4~6개 섹션입니다. 작성 요청이 더 짧게 또는 더 잘게 나누라고 하면 3~8개 안에서 그 구성을 따릅니다.
+4. 사진 배치도 작성 요청을 따릅니다. intro_timestamp_seconds는 글 맨 위에 놓을 대표 장면이고, 각 timestamp_seconds는 그 문단이 설명하는 바로 그 장면입니다. 요청이 없으면 결과가 보이는 영상을 맨 위에 두고, 나머지 사진은 이야기 순서대로 서로 다른 시점에 배치합니다.
+5. 모든 시간은 영상에 실제로 있는 초입니다. 작성 요청과 충돌하면 사실 관계는 영상을 따르고, 순서와 강조와 말투는 요청을 따릅니다.`;
+
+  const raw = await generateText(ai, youtubeUrl, prompt, blogSchema);
+  return parseBlog(raw);
 }
 
 export async function POST(request: NextRequest) {
@@ -190,7 +247,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ detail: "인증에 실패했습니다." }, { status: 401 });
   }
 
-  let body: { youtube_url?: unknown; style?: unknown };
+  let body: { youtube_url?: unknown; style?: unknown; writing_request?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -199,12 +256,13 @@ export async function POST(request: NextRequest) {
 
   const youtubeUrl = asText(body.youtube_url);
   const style = asText(body.style) || "친절한 가이드/튜토리얼형";
+  const writingRequest = clipRequest(asText(body.writing_request));
   if (!isYouTubeUrl(youtubeUrl)) {
     return NextResponse.json({ detail: "유튜브 주소 형식을 확인해주세요." }, { status: 400 });
   }
 
   try {
-    const blog = await generateBlog(youtubeUrl, style);
+    const blog = await generateBlog(youtubeUrl, style, writingRequest);
     return NextResponse.json(blog);
   } catch (error) {
     const message = error instanceof Error ? error.message : "영상 분석에 실패했습니다.";
