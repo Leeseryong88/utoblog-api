@@ -21,6 +21,7 @@ const pickSchema = {
     ranking: {
       type: Type.ARRAY,
       items: { type: Type.INTEGER },
+      minItems: "1",
       description: "문단에 어울리는 사진 번호. 가장 잘 맞는 것부터 최대 4개",
     },
     matched: {
@@ -69,7 +70,8 @@ ${asText(body.content).slice(0, 1500) || "없음"}
 1. 사진 설명과 문단이 말하는 대상, 행동, 장소가 화면에 실제로 또렷하게 보이는 사진을 우선합니다.
 2. 장면 전환 중이거나 겹쳐 보이는 화면, 흔들려 흐린 화면, 검은 화면, 화면 대부분이 자막이나 로고인 화면은 고르지 않습니다.
 3. 여러 장을 고를 때는 서로 다른 순간을 고릅니다.
-4. ranking에는 사진 번호(#뒤 숫자)를 가장 잘 맞는 것부터 최대 ${MAX_PICKS}개 넣습니다. 맞는 사진이 없으면 그나마 가까운 것을 넣고 matched를 false로 둡니다.`;
+4. ranking에는 사진 번호(#뒤 숫자, 0부터 ${times.length - 1}까지)를 가장 잘 맞는 것부터 최대 ${MAX_PICKS}개 넣습니다.
+5. 문단 내용이 보이는 사진이 없어도 ranking을 비우지 말고, 그나마 가까운 사진을 1개 이상 넣은 뒤 matched를 false로 둡니다.`;
 
   try {
     const ai = createClient();
