@@ -49,12 +49,26 @@ export function createClient(): GoogleGenAI {
 
 export type VideoClip = { startSeconds: number; endSeconds: number };
 
+export function formatTime(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+const BASE64_IMAGE = /^[A-Za-z0-9+/=]+$/;
+
+export function imagePart(base64: unknown): Part | null {
+  if (typeof base64 !== "string" || base64.length < 100 || base64.length > 400_000) return null;
+  if (!BASE64_IMAGE.test(base64)) return null;
+  return { inlineData: { mimeType: "image/jpeg", data: base64 } };
+}
+
 export async function generateText(
   ai: GoogleGenAI,
   youtubeUrl: string,
   prompt: string,
   responseSchema: object,
   clip?: VideoClip,
+  extraParts: Part[] = [],
 ): Promise<string> {
   const videoPart: Part = { fileData: { fileUri: youtubeUrl, mimeType: "video/mp4" } };
   if (clip) {
@@ -63,13 +77,20 @@ export async function generateText(
       endOffset: `${Math.ceil(clip.endSeconds)}s`,
     };
   }
+  return generateJson(ai, [videoPart, { text: prompt }, ...extraParts], responseSchema);
+}
 
+export async function generateJson(
+  ai: GoogleGenAI,
+  parts: Part[],
+  responseSchema: object,
+): Promise<string> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const response = await ai.models.generateContent({
         model: MODEL,
-        contents: [{ role: "user", parts: [videoPart, { text: prompt }] }],
+        contents: [{ role: "user", parts }],
         config: {
           responseMimeType: "application/json",
           responseSchema,

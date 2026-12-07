@@ -5,6 +5,7 @@ import {
   asText,
   authorized,
   createClient,
+  formatTime,
   generateText,
   isYouTubeUrl,
 } from "../../../lib/gemini";
@@ -34,11 +35,6 @@ function readOutline(value: unknown): OutlineItem[] {
     heading: asText(item?.heading).slice(0, 120),
     content: asText(item?.content).slice(0, 600),
   }));
-}
-
-function formatTime(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 export async function POST(request: NextRequest) {
