@@ -2,7 +2,7 @@ import { timingSafeEqual } from "crypto";
 import { GoogleGenAI, type Part } from "@google/genai";
 import type { NextRequest } from "next/server";
 
-export const MODEL = "gemini-4-hydrogen";
+export const MODEL = "gemini-3.5-flash-lite";
 
 export function isYouTubeUrl(value: string): boolean {
   try {
@@ -94,6 +94,7 @@ export async function generateJson(
         config: {
           responseMimeType: "application/json",
           responseSchema,
+          temperature: 0.4,
         },
       });
       if (!response.text) throw new Error("Gemini 응답이 비어 있습니다.");
