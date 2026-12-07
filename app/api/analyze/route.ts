@@ -1,10 +1,15 @@
-import { timingSafeEqual } from "crypto";
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  asSeconds,
+  asText,
+  authorized,
+  createClient,
+  generateText,
+  isYouTubeUrl,
+} from "../../../lib/gemini";
 
 export const maxDuration = 300;
-
-const MODEL = "gemini-3.5-flash-lite";
 
 const blogSchema = {
   type: Type.OBJECT,
@@ -49,41 +54,6 @@ type BlogPost = {
   intro_timestamp_seconds: number;
   sections: BlogSection[];
 };
-
-function isYouTubeUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    const host = url.hostname.replace(/^www\./, "");
-    if (host === "youtu.be") return url.pathname.length > 1;
-    if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") {
-      if (url.pathname === "/watch") return url.searchParams.has("v");
-      return url.pathname.startsWith("/shorts/") || url.pathname.startsWith("/live/");
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-function authorized(request: NextRequest): boolean {
-  const secret = process.env.UTOBLOG_API_SECRET;
-  if (!secret) return false;
-  const header = request.headers.get("authorization") ?? "";
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const actual = Buffer.from(header);
-  if (actual.length !== expected.length) return false;
-  return timingSafeEqual(actual, expected);
-}
-
-function asText(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function asSeconds(value: unknown): number | null {
-  const number = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(number) || number < 0) return null;
-  return number;
-}
 
 function parseBlog(raw: string): BlogPost {
   const data = JSON.parse(raw) as Partial<BlogPost>;
@@ -154,44 +124,7 @@ const briefingSchema = {
 };
 
 function clipRequest(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, 800);
-}
-
-async function generateText(
-  ai: GoogleGenAI,
-  youtubeUrl: string,
-  prompt: string,
-  responseSchema: object,
-): Promise<string> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const response = await ai.models.generateContent({
-        model: MODEL,
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { fileData: { fileUri: youtubeUrl, mimeType: "video/mp4" } },
-              { text: prompt },
-            ],
-          },
-        ],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema,
-          temperature: 0.4,
-        },
-      });
-      if (!response.text) throw new Error("Gemini 응답이 비어 있습니다.");
-      return response.text;
-    } catch (error) {
-      lastError = error;
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-  }
-  const message = lastError instanceof Error ? lastError.message : "영상 분석에 실패했습니다.";
-  throw new Error(message);
+  return value.replace(/[ \t]+/g, " ").trim().slice(0, 2000);
 }
 
 async function generateBlog(
@@ -200,12 +133,7 @@ async function generateBlog(
   writingRequest: string,
   onProgress: (step: "watch" | "write", message: string) => void,
 ): Promise<BlogPost> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY 환경 변수가 설정되지 않았습니다.");
-  }
-
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = createClient();
   const requestLine = writingRequest
     ? writingRequest
     : "별도 요청 없음. 영상 자체의 이야기에 맞춰 읽고 싶은 블로그 글로 쓴다.";
@@ -238,7 +166,8 @@ ${briefing || "기록 없음. 영상을 직접 보고 전체 주제와 세부 �
 2. 각 section.content는 빈 줄로 구분된 2~3문단입니다. 파악 기록의 세부 사실을 문장 안에 녹이고, 그 장면 사진이 왜 여기 있는지 본문과 이어지게 씁니다.
 3. heading과 toc_title은 블로그 소제목처럼 씁니다. 기본은 4~6개 섹션입니다. 작성 요청이 더 짧게 또는 더 잘게 나누라고 하면 3~8개 안에서 그 구성을 따릅니다.
 4. 사진 배치도 작성 요청을 따릅니다. intro_timestamp_seconds는 글 맨 위에 놓을 대표 장면이고, 각 timestamp_seconds는 그 문단이 설명하는 바로 그 장면입니다. 요청이 없으면 결과가 보이는 영상을 맨 위에 두고, 나머지 사진은 이야기 순서대로 서로 다른 시점에 배치합니다.
-5. 모든 시간은 영상에 실제로 있는 초입니다. 작성 요청과 충돌하면 사실 관계는 영상을 따르고, 순서와 강조와 말투는 요청을 따릅니다.`;
+5. 모든 시간은 영상에 실제로 있는 초입니다. 작성 요청과 충돌하면 사실 관계는 영상을 따르고, 순서와 강조와 말투는 요청을 따릅니다.
+6. 작성 요청에 "꼭 넣을 장면"으로 MM:SS 시간이 적혀 있으면, 각 장면을 다루는 섹션을 반드시 두고 그 섹션의 timestamp_seconds를 그 시간에 맞춥니다. 장면 옆 메모가 있으면 그 내용을 본문에 반영합니다.`;
 
   const raw = await generateText(ai, youtubeUrl, prompt, blogSchema);
   return parseBlog(raw);
