@@ -194,7 +194,12 @@ async function generateText(
   throw new Error(message);
 }
 
-async function generateBlog(youtubeUrl: string, style: string, writingRequest: string): Promise<BlogPost> {
+async function generateBlog(
+  youtubeUrl: string,
+  style: string,
+  writingRequest: string,
+  onProgress: (step: "watch" | "write", message: string) => void,
+): Promise<BlogPost> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY 환경 변수가 설정되지 않았습니다.");
@@ -205,6 +210,7 @@ async function generateBlog(youtubeUrl: string, style: string, writingRequest: s
     ? writingRequest
     : "별도 요청 없음. 영상 자체의 이야기에 맞춰 읽고 싶은 블로그 글로 쓴다.";
 
+  onProgress("watch", "영상에 접속해 처음부터 끝까지 보고 있습니다");
   let briefing = "";
   try {
     briefing = await generateText(
@@ -217,6 +223,8 @@ async function generateBlog(youtubeUrl: string, style: string, writingRequest: s
   } catch {
     briefing = "";
   }
+
+  onProgress("write", "파악한 흐름으로 문단과 사진 위치를 정하고 있습니다");
 
   const prompt = `당신은 한국어 블로그 에디터입니다. 이미 영상을 파악한 기록을 바탕으로, 사람이 발행한 블로그 글처럼 쓰세요. 메모, 개조식, 시간 나열은 피합니다.
 
@@ -261,11 +269,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ detail: "유튜브 주소 형식을 확인해주세요." }, { status: 400 });
   }
 
-  try {
-    const blog = await generateBlog(youtubeUrl, style, writingRequest);
-    return NextResponse.json(blog);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "영상 분석에 실패했습니다.";
-    return NextResponse.json({ detail: message }, { status: 502 });
-  }
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (payload: unknown) => {
+        controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+      };
+      try {
+        const blog = await generateBlog(youtubeUrl, style, writingRequest, (step, message) => {
+          send({ type: "progress", step, message });
+        });
+        send({ type: "result", blog });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "영상 분석에 실패했습니다.";
+        send({ type: "error", detail: message });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+    },
+  });
 }
