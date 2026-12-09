@@ -9,7 +9,7 @@ import {
   imagePart,
   isYouTubeUrl,
 } from "../../../lib/gemini";
-import { requireWriter } from "../../../lib/access";
+import { chargeCredit, creditCost, openWriter } from "../../../lib/access";
 
 const MAX_MOMENTS = 15;
 
@@ -220,13 +220,11 @@ ${moments.length > 0 ? pickedScenePrompt(moments, cover) : `4. 기본은 4~6개 
 }
 
 export async function POST(request: NextRequest) {
-  const blocked = await requireWriter(request);
-  if (blocked) return blocked;
-
   let body: {
     youtube_url?: unknown;
     style?: unknown;
     writing_request?: unknown;
+    duration_seconds?: unknown;
     moments?: unknown;
     cover?: unknown;
   };
@@ -239,9 +237,16 @@ export async function POST(request: NextRequest) {
   const youtubeUrl = asText(body.youtube_url);
   const style = asText(body.style) || "친절한 가이드/튜토리얼형";
   const writingRequest = clipRequest(asText(body.writing_request));
+  const duration = asSeconds(body.duration_seconds);
   if (!isYouTubeUrl(youtubeUrl)) {
     return NextResponse.json({ detail: "유튜브 주소 형식을 확인해주세요." }, { status: 400 });
   }
+  if (duration === null || duration <= 0) {
+    return NextResponse.json({ detail: "영상 길이를 확인해 주세요." }, { status: 400 });
+  }
+  const cost = creditCost(duration);
+  const writer = await openWriter(request, cost);
+  if (writer instanceof NextResponse) return writer;
   const moments = readMoments(body.moments);
   const cover = readMoments(body.cover ? [body.cover] : [])[0] ?? null;
 
@@ -260,6 +265,7 @@ export async function POST(request: NextRequest) {
           moments,
           cover,
         );
+        await chargeCredit(writer.idToken, writer.user, cost);
         send({ type: "result", blog });
       } catch (error) {
         const message = error instanceof Error ? error.message : "영상 분석에 실패했습니다.";

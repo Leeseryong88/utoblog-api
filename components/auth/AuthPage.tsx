@@ -160,7 +160,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
               {isSignup
                 ? "표시 이름과 필수 항목을 확인하고 Google 계정으로 가입하세요."
                 : isDesktop
-                  ? "이용 신청에 사용할 Google 계정을 Windows 앱에 연결하세요."
+                  ? "횟수 신청에 사용할 Google 계정을 Windows 앱에 연결하세요."
                   : "Google 계정으로 로그인하고 이용 상태를 확인하세요."}
             </p>
 
@@ -206,7 +206,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
           <aside className={styles.preview}>
             <div className={styles.previewCopy}>
               <h2>{isDesktop ? "같은 계정으로 앱에서 이어서" : "유튜브 영상 한 편, 블로그 글 한 편."}</h2>
-              <p>{isDesktop ? "연결이 완료되면 이 창을 닫고 앱으로 돌아가세요." : "가입한 뒤 이용을 신청하면, 승인 후 Windows 앱에서 첫 글을 만들 수 있어요."}</p>
+              <p>{isDesktop ? "연결이 완료되면 이 창을 닫고 앱으로 돌아가세요." : "가입한 뒤 횟수를 신청하면, 지급 후 Windows 앱에서 첫 글을 만들 수 있어요."}</p>
             </div>
             <Image
               src="/illustrations/product-hero.webp"

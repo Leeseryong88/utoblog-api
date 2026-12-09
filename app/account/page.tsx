@@ -16,18 +16,29 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 
 type StatusView = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; pass: PassStatus };
 
-async function fetchStatus(user: User, signal?: AbortSignal, apply = false): Promise<PassStatus> {
+async function errorDetail(response: Response, fallback: string) {
+  const body = await response.json().catch(() => null);
+  return typeof body?.detail === "string" ? body.detail : fallback;
+}
+
+async function fetchStatus(user: User, signal?: AbortSignal, credits?: number): Promise<PassStatus> {
   const token = await user.getIdToken();
-  const response = await fetch(apply ? "/api/pass/request" : "/api/pass", {
-    method: apply ? "POST" : "GET",
-    headers: { Authorization: `Bearer ${token}` },
+  const response = await fetch(credits ? "/api/pass/request" : "/api/pass", {
+    method: credits ? "POST" : "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(credits ? { "Content-Type": "application/json" } : {}),
+    },
+    body: credits ? JSON.stringify({ credits }) : undefined,
     cache: "no-store",
     signal,
   });
   if (response.status === 401) throw new Error("로그인이 만료되었습니다. 로그아웃한 뒤 다시 로그인해 주세요.");
   if (!response.ok) {
-    if (apply) throw new Error("이용 신청 결과를 확인하지 못했습니다. 상태를 다시 확인해 주세요.");
-    throw new Error("이용 상태를 불러오지 못했습니다. 다시 시도해 주세요.");
+    throw new Error(await errorDetail(
+      response,
+      credits ? "횟수 신청 결과를 확인하지 못했습니다. 상태를 다시 확인해 주세요." : "이용 상태를 불러오지 못했습니다. 다시 시도해 주세요.",
+    ));
   }
   return response.json();
 }
@@ -37,6 +48,7 @@ function AccessStatus({ user }: { user: User }) {
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState<"applying" | "signing-out" | null>(null);
   const [message, setMessage] = useState("");
+  const [requestCount, setRequestCount] = useState("100");
 
   useEffect(() => {
     const request = new AbortController();
@@ -56,12 +68,17 @@ function AccessStatus({ user }: { user: User }) {
   }
 
   async function apply() {
+    const credits = Number(requestCount);
+    if (!Number.isInteger(credits) || credits < 20 || credits > 100000) {
+      setView({ state: "error", message: "신청 크레딧은 20 이상 100000 이하의 정수로 입력해 주세요." });
+      return;
+    }
     setBusy("applying");
     try {
-      const pass = await fetchStatus(user, undefined, true);
+      const pass = await fetchStatus(user, undefined, credits);
       setView({ state: "ready", pass });
     } catch (error) {
-      setView({ state: "error", message: error instanceof Error ? error.message : "이용 신청 결과를 확인하지 못했습니다." });
+      setView({ state: "error", message: error instanceof Error ? error.message : "횟수 신청 결과를 확인하지 못했습니다." });
     } finally {
       setBusy(null);
     }
@@ -81,8 +98,10 @@ function AccessStatus({ user }: { user: User }) {
 
   const pass = view.state === "ready" ? view.pass : null;
   const pending = pass?.requestStatus === "pending";
-  const mayApply = pass?.registered && !pass.active && !pending;
-  const heading = pass?.active ? "이용 가능" : pending ? "승인 대기 중" : pass?.expiresAt ? "이용 기간 만료" : "이용 신청이 필요합니다";
+  const mayApply = pass?.registered && !pending;
+  const heading = !pass ? "" : pass.credits > 0
+    ? `남은 ${pass.credits.toLocaleString("ko-KR")}크레딧`
+    : pending ? "크레딧 신청 대기 중" : "크레딧이 없습니다";
 
   return (
     <>
@@ -101,27 +120,29 @@ function AccessStatus({ user }: { user: User }) {
       {pass && !pass.registered && (
         <div className="status-card">
           <h2>가입을 완료해 주세요</h2>
-          <p>표시 이름과 필수 동의를 등록하면 이용을 신청하고 설치 파일을 받을 수 있어요.</p>
+          <p>표시 이름과 필수 동의를 등록하면 횟수를 신청하고 설치 파일을 받을 수 있어요.</p>
           <div className="member-actions"><Link className="button button-accent" href="/signup">회원가입 완료하기</Link></div>
         </div>
       )}
       {pass?.registered && (
-        <div className={`status-card ${pass.active ? "status-active" : pending ? "status-pending" : ""}`} role="status">
+        <div className={`status-card ${pass.credits > 0 ? "status-active" : pending ? "status-pending" : ""}`} role="status">
           <h2>{heading}</h2>
-          {pass.active ? (
-            <>
-              <p>{pass.approvedAt && <><time dateTime={pass.approvedAt}>{dateFormat.format(new Date(pass.approvedAt))}</time>부터<br /></>}
-                {pass.expiresAt && <><time dateTime={pass.expiresAt}>{dateFormat.format(new Date(pass.expiresAt))}</time>까지 (한국 시간)</>}
-              </p>
-              <p>Windows 앱에서 위 계정으로 새 글을 만들 수 있습니다.</p>
-            </>
+          <p>새 글이 완성되면 영상 길이에 따라 20에서 150크레딧이 빠집니다. 구간은 <Link href="/guide#credits">사용 가이드</Link>에 있습니다. 문단을 다시 쓰거나 사진을 고치는 데는 크레딧이 들지 않습니다.</p>
+          {pass.credits > 0 ? (
+            <p>Windows 앱에서 위 계정으로 새 글을 만들 수 있습니다.</p>
           ) : pending ? (
-            <>
-              <p>이용 신청이 접수되었습니다. 관리자가 승인하면 이곳에 이용 기간이 표시됩니다.</p>
-              {pass.requestedAt && <p>신청일 <time dateTime={pass.requestedAt}>{dateFormat.format(new Date(pass.requestedAt))}</time></p>}
-            </>
+            <p>
+              {pass.requestedCredits ? `${pass.requestedCredits.toLocaleString("ko-KR")}크레딧 ` : ""}신청이 접수되었습니다. 관리자가 지급하면 남은 크레딧이 늘어납니다.
+              {pass.requestedAt && <> 신청일 <time dateTime={pass.requestedAt}>{dateFormat.format(new Date(pass.requestedAt))}</time></>}
+            </p>
           ) : (
-            <p>{pass.expiresAt ? "다시 이용하려면 새로 신청해 주세요." : "신청 후 관리자가 승인하면 안내된 기간 동안 앱을 사용할 수 있습니다."}</p>
+            <p>크레딧을 신청하면 관리자가 확인한 뒤 지급합니다.</p>
+          )}
+          {pass.credits > 0 && pending && (
+            <p>
+              {pass.requestedCredits ? `${pass.requestedCredits.toLocaleString("ko-KR")}크레딧 ` : ""}추가 신청이 대기 중입니다.
+              {pass.requestedAt && <> 신청일 <time dateTime={pass.requestedAt}>{dateFormat.format(new Date(pass.requestedAt))}</time></>}
+            </p>
           )}
         </div>
       )}
@@ -129,14 +150,31 @@ function AccessStatus({ user }: { user: User }) {
       <div className="member-actions">
         {pass?.registered && <DownloadButton className="button button-secondary" />}
         {mayApply && (
-          <button className="button button-primary" type="button" onClick={apply} disabled={Boolean(busy)}>
-            {busy === "applying" ? "이용 신청 중…" : "이용 신청하기"}
-          </button>
+          <form className="approve-row" onSubmit={(event) => { event.preventDefault(); void apply(); }}>
+            <label className="day-field" htmlFor="request-credits">
+              신청 크레딧
+              <input
+                id="request-credits"
+                type="number"
+                min={20}
+                max={100000}
+                step={1}
+                inputMode="numeric"
+                required
+                value={requestCount}
+                disabled={Boolean(busy)}
+                onChange={(event) => setRequestCount(event.target.value)}
+              />
+            </label>
+            <button className="button button-primary" type="submit" disabled={Boolean(busy)}>
+              {busy === "applying" ? "신청 중…" : "크레딧 신청하기"}
+            </button>
+          </form>
         )}
-        {(pending || pass?.active || view.state === "error") && (
+        {(pass?.registered || view.state === "error") && (
           <button className="button button-secondary" type="button" onClick={reload} disabled={Boolean(busy)}>상태 다시 확인</button>
         )}
-        {pass?.active && <Link className="button button-primary" href="/guide#start">첫 글 만들기 안내</Link>}
+        {pass && pass.credits > 0 && <Link className="button button-primary" href="/guide#start">첫 글 만들기 안내</Link>}
       </div>
     </>
   );
@@ -151,7 +189,7 @@ export default function AccountPage() {
       <div className="member-layout">
         <section className="member-card">
           <h1>내 이용 상태</h1>
-          {admin && <p className="section-lead"><Link href="/admin">승인 대기 목록 보기</Link></p>}
+          {admin && <p className="section-lead"><Link href="/admin">사용 횟수 관리</Link></p>}
           {status === "loading" ? (
             <p className="notice" role="status">로그인 상태를 확인하고 있습니다.</p>
           ) : status === "error" ? (
@@ -160,7 +198,7 @@ export default function AccountPage() {
             <AccessStatus key={user.uid} user={user} />
           ) : (
             <>
-              <p className="section-lead">Google로 로그인하면 이용 신청을 하거나 승인 상태를 확인할 수 있습니다.</p>
+              <p className="section-lead">Google로 로그인하면 남은 횟수를 보거나 횟수를 신청할 수 있습니다.</p>
               <div className="member-actions">
                 <Link className="button button-accent" href="/login">로그인</Link>
                 <Link className="button button-paper" href="/signup">회원가입</Link>
@@ -170,11 +208,11 @@ export default function AccountPage() {
         </section>
 
         <aside className="member-guide">
-          <h2>이용 신청 안내</h2>
+          <h2>횟수 신청 안내</h2>
           <ol className="instruction-list">
-            <li>앱에서 사용할 Google 계정으로 이용을 신청하세요.</li>
-            <li>관리자가 승인하면 이 화면에서 이용 기간을 확인할 수 있습니다.</li>
-            <li>Windows 앱에서 같은 계정으로 로그인하세요. 앱에 안내 화면이 표시되면 <strong>다시 확인</strong>을 누르세요.</li>
+            <li>앱에서 사용할 Google 계정으로 필요한 횟수를 신청하세요.</li>
+            <li>관리자가 지급하면 이 화면에 남은 크레딧이 표시됩니다. 영상 길이별 소모량은 <Link href="/guide#credits">사용 가이드</Link>에 있습니다.</li>
+            <li>Windows 앱에서 같은 계정으로 로그인하세요. 횟수가 반영되지 않으면 <strong>다시 확인</strong>을 누르세요.</li>
           </ol>
           <Link href="/guide#faq">자주 묻는 질문 <span aria-hidden="true">↗</span></Link>
         </aside>

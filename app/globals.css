@@ -183,6 +183,12 @@ strong { font-weight: 750; color: var(--ink); }
   content: counter(setup);
 }
 .setup-steps p { margin-top: 6px; font-size: 14px; }
+.credit-table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 15px; }
+.credit-table caption { margin-bottom: 8px; color: var(--muted); font-size: 13px; font-weight: 750; text-align: left; }
+.credit-table th, .credit-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.credit-table thead th { color: var(--muted); font-size: 13px; font-weight: 750; }
+.credit-table td, .credit-table tbody th { color: var(--ink); font-weight: 650; }
+.credit-table td { text-align: right; font-variant-numeric: tabular-nums; }
 .instruction-list { margin: 8px 0 0; padding-left: 23px; }
 .instruction-list li { padding-left: 4px; }
 .instruction-list li + li { margin-top: 9px; }
@@ -234,15 +240,29 @@ kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; color
 
 .admin-link { color: var(--green); font-size: 14px; font-weight: 750; text-decoration: none; white-space: nowrap; }
 .admin-link:hover { text-decoration: underline; }
-.queue-actions { margin-top: 18px; }
+.queue-title { margin-top: 28px; font-size: 22px; }
+.search-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 18px; }
+.search-field { display: grid; gap: 4px; flex: 1; min-width: min(100%, 220px); color: var(--muted); font-size: 13px; font-weight: 750; }
+.search-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
+.queue-actions { margin-top: 12px; }
 .request-list { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
 .request-item { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); }
 .request-item h2 { font-size: 18px; }
 .request-meta { margin-top: 2px; color: var(--muted); font-size: 14px; }
 .approve-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 14px; }
+.member-actions .approve-row { margin-top: 0; }
 .day-field { display: grid; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 750; }
 .day-field input {
-  width: 112px;
+  width: 128px;
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);

@@ -48,11 +48,11 @@ const faqs = [
   },
   {
     question: "어떤 환경에서 사용할 수 있나요?",
-    answer: "글 생성과 편집은 Windows 데스크톱 앱에서 할 수 있어요. 이용 신청과 승인 상태 확인은 이 사이트에서 할 수 있습니다.",
+    answer: "글 생성과 편집은 Windows 데스크톱 앱에서 할 수 있어요. 남은 횟수 확인과 횟수 신청은 이 사이트에서 할 수 있습니다.",
   },
   {
-    question: "승인 상태는 어디에서 확인하나요?",
-    answer: <>신청에 사용한 Google 계정으로 로그인한 뒤 <Link href="/account">내 이용 상태</Link>에서 확인하세요. 승인되면 이용 가능 기간이 표시됩니다.</>,
+    question: "남은 횟수는 어디에서 확인하나요?",
+    answer: <>신청에 사용한 Google 계정으로 로그인한 뒤 <Link href="/account">내 이용 상태</Link>에서 확인하세요. 영상 길이별 소모량은 <Link href="/guide#credits">사용 가이드</Link>에 있습니다.</>,
   },
 ];
 
@@ -73,7 +73,7 @@ export default function HomePage() {
               앱에서 다듬고 네이버 블로그에 붙여넣으세요.
             </p>
             <div className={styles.actions}>
-              <AccountLink className="button button-accent" signedOutLabel="이용 신청하기" />
+              <AccountLink className="button button-accent" signedOutLabel="횟수 신청하기" />
               <a className="button button-paper" href="#sample">샘플 글 보기 <span aria-hidden="true">↓</span></a>
             </div>
           </div>
@@ -143,9 +143,9 @@ export default function HomePage() {
       <section className={`wrap ${styles.start}`} id="account" aria-labelledby="start-title">
         <div className={styles.startContent}>
           <h2 id="start-title">첫 블로그 글을 만들어 보세요</h2>
-          <p>Windows 설치 파일은 회원으로 로그인하면 받을 수 있습니다. 이용 승인이 완료되면 앱에서 글을 만들 수 있어요.</p>
+          <p>Windows 설치 파일은 회원으로 로그인하면 받을 수 있습니다. 사용 횟수가 있으면 앱에서 글을 만들 수 있어요.</p>
           <div className={styles.actions}>
-            <AccountLink className="button button-accent" signedOutLabel="이용 신청하기" />
+            <AccountLink className="button button-accent" signedOutLabel="횟수 신청하기" />
             <DownloadButton
               className="button button-outline-light"
               tone="light"
@@ -157,8 +157,8 @@ export default function HomePage() {
         </div>
         <ol className={styles.startSteps}>
           <li><strong>가입 또는 로그인</strong><span>Google 계정으로 시작하세요.</span></li>
-          <li><strong>이용 신청</strong><span>내 이용 상태에서 신청하고 승인을 확인하세요.</span></li>
-          <li><strong>승인 후 앱 사용</strong><span>Windows 앱에서 같은 Google 계정으로 로그인하세요.</span></li>
+          <li><strong>횟수 신청</strong><span>내 이용 상태에서 필요한 횟수를 신청하세요.</span></li>
+          <li><strong>지급 후 앱 사용</strong><span>Windows 앱에서 같은 Google 계정으로 로그인하세요.</span></li>
         </ol>
       </section>
 

@@ -8,7 +8,7 @@ import {
   generateJson,
   imagePart,
 } from "../../../lib/gemini";
-import { requireWriter } from "../../../lib/access";
+import { requireGranted } from "../../../lib/access";
 
 export const maxDuration = 90;
 
@@ -33,7 +33,7 @@ const pickSchema = {
 };
 
 export async function POST(request: NextRequest) {
-  const blocked = await requireWriter(request);
+  const blocked = await requireGranted(request);
   if (blocked) return blocked;
 
   let body: Record<string, unknown>;

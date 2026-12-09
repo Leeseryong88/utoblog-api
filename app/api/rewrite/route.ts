@@ -8,7 +8,7 @@ import {
   generateText,
   isYouTubeUrl,
 } from "../../../lib/gemini";
-import { requireWriter } from "../../../lib/access";
+import { requireGranted } from "../../../lib/access";
 
 export const maxDuration = 120;
 
@@ -38,7 +38,7 @@ function readOutline(value: unknown): OutlineItem[] {
 }
 
 export async function POST(request: NextRequest) {
-  const blocked = await requireWriter(request);
+  const blocked = await requireGranted(request);
   if (blocked) return blocked;
 
   let body: Record<string, unknown>;
