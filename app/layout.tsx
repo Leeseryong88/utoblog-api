@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccountLink } from "../components/AccountLink";
+import { AdminLink } from "../components/AdminLink";
 import { AuthSession } from "../components/AuthSession";
 import "./globals.css";
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </Link>
               <nav className="header-nav" aria-label="주 메뉴">
                 <Link className="guide-link" href="/#start">사용 안내</Link>
+                <AdminLink />
                 <AccountLink className="button button-header" />
               </nav>
             </div>

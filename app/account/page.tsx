@@ -130,7 +130,7 @@ function AccessStatus({ user }: { user: User }) {
 }
 
 export default function AccountPage() {
-  const { status, user } = useAuthSession();
+  const { status, user, admin } = useAuthSession();
 
   return (
     <main className="wrap member-main" id="main-content" tabIndex={-1}>
@@ -138,6 +138,7 @@ export default function AccountPage() {
       <div className="member-layout">
         <section className="member-card">
           <h1>내 이용 상태</h1>
+          {admin && <p className="section-lead"><Link href="/admin">승인 대기 목록 보기</Link></p>}
           {status === "loading" ? (
             <p className="notice" role="status">로그인 상태를 확인하고 있습니다.</p>
           ) : status === "error" ? (
