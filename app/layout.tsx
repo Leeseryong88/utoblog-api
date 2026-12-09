@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AccountLink } from "../components/AccountLink";
 import { AdminLink } from "../components/AdminLink";
 import { AuthSession } from "../components/AuthSession";
+import { DownloadButton } from "../components/DownloadButton";
 import "./globals.css";
 
 export const metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <nav className="header-nav" aria-label="주 메뉴">
                 <Link className="guide-link" href="/#start">사용 안내</Link>
                 <AdminLink />
+                <DownloadButton className="button button-header" label="다운로드" loggedOutLabel="다운로드" loadingLabel="다운로드" />
                 <AccountLink className="button button-header" />
               </nav>
             </div>

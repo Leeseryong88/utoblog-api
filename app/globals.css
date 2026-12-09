@@ -313,6 +313,7 @@ kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; color
   .guide-sidebar { position: static; }
   .guide-sidebar ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 9px; }
   .guide-section { padding-block: 24px; }
+  .header-nav { gap: 8px; }
   .guide-link { display: none; }
   .button-header { padding-inline: 11px; white-space: nowrap; }
   .member-main { padding-block: 17px 38px; }

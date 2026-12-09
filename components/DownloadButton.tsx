@@ -8,10 +8,16 @@ export function DownloadButton({
   className,
   loggedOutClassName,
   tone = "dark",
+  label = "Windows 설치 파일",
+  loggedOutLabel = "로그인 후 설치 파일 받기",
+  loadingLabel = "설치 파일 확인 중…",
 }: {
   className: string;
   loggedOutClassName?: string;
   tone?: "light" | "dark";
+  label?: string;
+  loggedOutLabel?: string;
+  loadingLabel?: string;
 }) {
   const { status, user } = useAuthSession();
   const [busy, setBusy] = useState(false);
@@ -40,17 +46,17 @@ export function DownloadButton({
   }
 
   if (status === "loading") {
-    return <button className={className} type="button" disabled>설치 파일 확인 중…</button>;
+    return <button className={className} type="button" disabled>{loadingLabel}</button>;
   }
 
   if (!user) {
-    return <Link className={loggedOutClassName ?? className} href="/login">로그인 후 설치 파일 받기</Link>;
+    return <Link className={loggedOutClassName ?? className} href="/login">{loggedOutLabel}</Link>;
   }
 
   return (
     <span className="download-control">
       <button className={className} type="button" onClick={() => void download()} disabled={busy}>
-        {busy ? "설치 파일 준비 중…" : "Windows 설치 파일"}
+        {busy ? "설치 파일 준비 중…" : label}
       </button>
       {error && <span className={tone === "light" ? "download-note download-note-light" : "download-note"} role="alert">{error}</span>}
     </span>
