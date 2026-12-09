@@ -34,6 +34,10 @@ export function DownloadButton({
         cache: "no-store",
       });
       const body = await response.json().catch(() => null);
+      if (response.status === 403 && body?.code === "registration_required") {
+        window.location.assign("/signup");
+        return;
+      }
       if (!response.ok || typeof body?.url !== "string") {
         throw new Error(typeof body?.detail === "string" ? body.detail : "설치 파일을 준비하지 못했습니다. 다시 시도해 주세요.");
       }

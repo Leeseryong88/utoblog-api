@@ -81,20 +81,31 @@ function AccessStatus({ user }: { user: User }) {
 
   const pass = view.state === "ready" ? view.pass : null;
   const pending = pass?.requestStatus === "pending";
-  const mayApply = pass && !pass.active && !pending;
+  const mayApply = pass?.registered && !pass.active && !pending;
   const heading = pass?.active ? "이용 가능" : pending ? "승인 대기 중" : pass?.expiresAt ? "이용 기간 만료" : "이용 신청이 필요합니다";
 
   return (
     <>
       <div className="identity">
-        <div><span>로그인한 계정</span><strong>{user.email || user.displayName || "Google 계정"}</strong></div>
+        <div>
+          <span>로그인한 계정</span>
+          <strong>{pass?.name || user.displayName || "Google 계정"}</strong>
+          {user.email && <span>{user.email}</span>}
+        </div>
         <button className="text-button" type="button" disabled={Boolean(busy)} onClick={logout}>{busy === "signing-out" ? "로그아웃 중…" : "로그아웃"}</button>
       </div>
       {message && <p className="notice notice-error" role="alert">{message}</p>}
 
       {view.state === "loading" && <p className="notice" role="status">이용 상태를 확인하고 있습니다.</p>}
       {view.state === "error" && <p className="notice notice-error" role="alert">{view.message}</p>}
-      {pass && (
+      {pass && !pass.registered && (
+        <div className="status-card">
+          <h2>가입을 완료해 주세요</h2>
+          <p>표시 이름과 필수 동의를 등록하면 이용을 신청하고 설치 파일을 받을 수 있어요.</p>
+          <div className="member-actions"><Link className="button button-accent" href="/signup">회원가입 완료하기</Link></div>
+        </div>
+      )}
+      {pass?.registered && (
         <div className={`status-card ${pass.active ? "status-active" : pending ? "status-pending" : ""}`} role="status">
           <h2>{heading}</h2>
           {pass.active ? (
@@ -116,7 +127,7 @@ function AccessStatus({ user }: { user: User }) {
       )}
 
       <div className="member-actions">
-        <DownloadButton className="button button-secondary" />
+        {pass?.registered && <DownloadButton className="button button-secondary" />}
         {mayApply && (
           <button className="button button-primary" type="button" onClick={apply} disabled={Boolean(busy)}>
             {busy === "applying" ? "이용 신청 중…" : "이용 신청하기"}
@@ -125,7 +136,7 @@ function AccessStatus({ user }: { user: User }) {
         {(pending || pass?.active || view.state === "error") && (
           <button className="button button-secondary" type="button" onClick={reload} disabled={Boolean(busy)}>상태 다시 확인</button>
         )}
-        {pass?.active && <Link className="button button-primary" href="/#start">첫 글 만들기 안내</Link>}
+        {pass?.active && <Link className="button button-primary" href="/guide#start">첫 글 만들기 안내</Link>}
       </div>
     </>
   );
@@ -136,7 +147,7 @@ export default function AccountPage() {
 
   return (
     <main className="wrap member-main" id="main-content" tabIndex={-1}>
-      <Link className="back-link" href="/#account"><span aria-hidden="true">←</span> 시작 안내</Link>
+      <Link className="back-link" href="/guide#account"><span aria-hidden="true">←</span> 시작 안내</Link>
       <div className="member-layout">
         <section className="member-card">
           <h1>내 이용 상태</h1>
@@ -150,7 +161,10 @@ export default function AccountPage() {
           ) : (
             <>
               <p className="section-lead">Google로 로그인하면 이용 신청을 하거나 승인 상태를 확인할 수 있습니다.</p>
-              <div className="member-actions"><Link className="button button-primary" href="/login">로그인 / 가입</Link></div>
+              <div className="member-actions">
+                <Link className="button button-accent" href="/login">로그인</Link>
+                <Link className="button button-paper" href="/signup">회원가입</Link>
+              </div>
             </>
           )}
         </section>
@@ -162,7 +176,7 @@ export default function AccountPage() {
             <li>관리자가 승인하면 이 화면에서 이용 기간을 확인할 수 있습니다.</li>
             <li>Windows 앱에서 같은 계정으로 로그인하세요. 앱에 안내 화면이 표시되면 <strong>다시 확인</strong>을 누르세요.</li>
           </ol>
-          <Link href="/#faq">자주 묻는 질문 <span aria-hidden="true">↗</span></Link>
+          <Link href="/guide#faq">자주 묻는 질문 <span aria-hidden="true">↗</span></Link>
         </aside>
       </div>
     </main>

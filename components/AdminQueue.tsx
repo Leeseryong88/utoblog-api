@@ -225,7 +225,7 @@ export function AdminQueue() {
           ) : !user ? (
             <>
               <p className="notice">관리자 계정으로 로그인한 뒤 신청 목록을 볼 수 있습니다.</p>
-              <div className="member-actions"><Link className="button button-primary" href="/login">로그인 / 가입</Link></div>
+              <div className="member-actions"><Link className="button button-primary" href="/login">로그인</Link></div>
             </>
           ) : !admin ? (
             <p className="notice notice-error" role="alert">이 계정에는 관리자 권한이 없습니다. 권한이 방금 부여되었다면 로그아웃한 뒤 다시 로그인해 주세요.</p>

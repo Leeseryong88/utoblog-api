@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorized } from "./gemini";
 import { firebaseApiKey, firebaseProjectId } from "./firebase-config";
+import type { RegistrationInput } from "./registration";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FIRESTORE_TIME_LIMIT = Date.UTC(10000, 0, 1);
 
-export type FirebaseUser = { uid: string; email: string; name: string; admin: boolean };
+export type FirebaseUser = { uid: string; email: string; name: string; admin: boolean; verifiedGoogle: boolean };
 
 export type PassStatus = {
+  registered: boolean;
   active: boolean;
   expiresAt: string | null;
   requestStatus: "pending" | "approved" | null;
@@ -73,6 +75,7 @@ export async function lookupUser(idToken: string): Promise<FirebaseUser | null> 
     email: typeof user.email === "string" ? user.email : "",
     name: typeof user.displayName === "string" ? user.displayName : "",
     admin: claims.admin === true,
+    verifiedGoogle: user.emailVerified === true && claims.firebase?.sign_in_provider === "google.com",
   };
 }
 
@@ -89,6 +92,7 @@ function statusFrom(fields: FirestoreFields | undefined, user: Pick<FirebaseUser
   const expiresAt = fields?.passExpiresAt?.timestampValue ?? null;
   const requestStatus = fields?.requestStatus?.stringValue;
   return {
+    registered: Boolean(fields),
     active: Boolean(expiresAt && Date.parse(expiresAt) > Date.now()),
     expiresAt,
     requestStatus: requestStatus === "approved" || requestStatus === "pending" ? requestStatus : null,
@@ -104,7 +108,13 @@ export async function passStatus(idToken: string, user: FirebaseUser): Promise<P
   return statusFrom((await readUserDoc(idToken, user.uid))?.fields, user);
 }
 
-async function writeUserDoc(idToken: string, uid: string, doc: FirestoreUserDoc | null, fields: FirestoreFields) {
+async function writeUserDoc(
+  idToken: string,
+  uid: string,
+  doc: FirestoreUserDoc | null,
+  fields: FirestoreFields,
+  useRegistrationTimestamp = false,
+) {
   const response = await fetch(`${documentsUrl()}:commit`, {
     method: "POST",
     headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
@@ -113,6 +123,9 @@ async function writeUserDoc(idToken: string, uid: string, doc: FirestoreUserDoc 
         update: { name: `${documentsPath()}/users/${uid}`, fields },
         updateMask: { fieldPaths: Object.keys(fields) },
         currentDocument: doc ? { updateTime: doc.updateTime } : { exists: false },
+        ...(useRegistrationTimestamp && {
+          updateTransforms: [{ fieldPath: "registeredAt", setToServerValue: "REQUEST_TIME" }],
+        }),
       }],
     }),
   });
@@ -129,14 +142,34 @@ async function writeUserDoc(idToken: string, uid: string, doc: FirestoreUserDoc 
   return { ...doc?.fields, ...fields };
 }
 
+export async function registerMember(idToken: string, user: FirebaseUser, input: RegistrationInput) {
+  // Older access documents already represent an existing member.
+  if (await readUserDoc(idToken, user.uid)) return;
+  if (!user.verifiedGoogle || !user.email) {
+    throw new AccessError(403, "이메일이 확인된 Google 계정으로 다시 로그인해 주세요.");
+  }
+
+  try {
+    await writeUserDoc(idToken, user.uid, null, {
+      email: { stringValue: user.email },
+      displayName: { stringValue: input.displayName },
+      termsVersion: { stringValue: input.termsVersion },
+      privacyVersion: { stringValue: input.privacyVersion },
+    }, true);
+  } catch (error) {
+    if (!(error instanceof AccessError) || error.status !== 409 || !await readUserDoc(idToken, user.uid)) throw error;
+  }
+}
+
 export async function requestAccess(idToken: string, user: FirebaseUser): Promise<PassStatus> {
   const doc = await readUserDoc(idToken, user.uid);
-  const current = statusFrom(doc?.fields, user);
+  if (!doc) throw new AccessError(403, "이용을 신청하려면 먼저 회원가입을 완료해 주세요.");
+  const current = statusFrom(doc.fields, user);
   if (current.active || current.requestStatus === "pending") return current;
   const now = new Date().toISOString().replace(".000Z", "Z");
   const updated = await writeUserDoc(idToken, user.uid, doc, {
     email: { stringValue: user.email },
-    displayName: { stringValue: user.name },
+    displayName: { stringValue: doc.fields?.registeredAt ? current.name : user.name },
     updatedAt: { timestampValue: now },
     requestStatus: { stringValue: "pending" },
     requestedAt: { timestampValue: now },
