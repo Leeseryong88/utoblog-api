@@ -1,24 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { clientAuth } from "../lib/firebase-client";
+import Link from "next/link";
+import { useAuthSession } from "./AuthSession";
 
-export function AccountLink() {
-  const [label, setLabel] = useState("로그인");
-  const [href, setHref] = useState("/login");
-
-  useEffect(() => {
-    return onAuthStateChanged(clientAuth(), (user: User | null) => {
-      if (!user) {
-        setLabel("로그인");
-        setHref("/login");
-        return;
-      }
-      setLabel(user.displayName || user.email || "내 이용권");
-      setHref("/account");
-    });
-  }, []);
-
-  return <a href={href}>{label}</a>;
+export function AccountLink({ className }: { className?: string }) {
+  const { user } = useAuthSession();
+  return <Link className={className} href={user ? "/account" : "/login"}>{user ? "내 이용 상태" : "로그인 / 가입"}</Link>;
 }

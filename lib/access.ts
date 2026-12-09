@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { authorized } from "./gemini";
 import { firebaseApiKey, firebaseProjectId } from "./firebase-config";
 
-const PASS_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FIRESTORE_TIME_LIMIT = Date.UTC(10000, 0, 1);
 
-export type FirebaseUser = { uid: string; email: string; name: string };
+export type FirebaseUser = { uid: string; email: string; name: string; admin: boolean };
 
 export type PassStatus = {
   active: boolean;
   expiresAt: string | null;
+  requestStatus: "pending" | "approved" | null;
+  requestedAt: string | null;
+  approvedAt: string | null;
   email: string;
   name: string;
   uid: string;
@@ -17,13 +21,29 @@ export type PassStatus = {
 type FirestoreValue = {
   stringValue?: string;
   timestampValue?: string;
+  integerValue?: string;
   nullValue?: null;
 };
 
 type FirestoreFields = Record<string, FirestoreValue>;
+type FirestoreUserDoc = { fields?: FirestoreFields; updateTime: string };
+
+export class AccessError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+function documentsPath() {
+  return `projects/${firebaseProjectId()}/databases/(default)/documents`;
+}
+
+function documentsUrl() {
+  return `https://firestore.googleapis.com/v1/${documentsPath()}`;
+}
 
 function userDoc(uid: string): string {
-  return `https://firestore.googleapis.com/v1/projects/${firebaseProjectId()}/databases/(default)/documents/users/${encodeURIComponent(uid)}`;
+  return `${documentsUrl()}/users/${encodeURIComponent(uid)}`;
 }
 
 export function readUserToken(request: NextRequest): string {
@@ -46,81 +66,137 @@ export async function lookupUser(idToken: string): Promise<FirebaseUser | null> 
   const data = await response.json().catch(() => ({}));
   const user = data.users?.[0];
   if (!response.ok || !user?.localId) return null;
+  // Read claims only after Identity Toolkit verifies this token.
+  const claims = JSON.parse(Buffer.from(idToken.split(".")[1], "base64url").toString("utf8"));
   return {
     uid: String(user.localId),
     email: typeof user.email === "string" ? user.email : "",
     name: typeof user.displayName === "string" ? user.displayName : "",
+    admin: claims.admin === true,
   };
 }
 
-function expiresFrom(fields: FirestoreFields | undefined): string | null {
-  const value = fields?.passExpiresAt?.timestampValue;
-  return value || null;
-}
-
-async function readUserDoc(idToken: string, uid: string): Promise<{ exists: boolean; fields: FirestoreFields | null }> {
+async function readUserDoc(idToken: string, uid: string): Promise<FirestoreUserDoc | null> {
   const response = await fetch(userDoc(uid), {
     headers: { Authorization: `Bearer ${idToken}` },
   });
-  if (response.status === 404) return { exists: false, fields: null };
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "이용권 정보를 읽지 못했습니다.");
-  }
-  const data = await response.json();
-  return { exists: true, fields: (data.fields ?? {}) as FirestoreFields };
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("이용 상태를 읽지 못했습니다.");
+  return response.json();
 }
 
-export async function passStatus(idToken: string, user: FirebaseUser): Promise<PassStatus> {
-  const doc = await readUserDoc(idToken, user.uid);
-  const expiresAt = expiresFrom(doc.fields ?? undefined);
-  const active = Boolean(expiresAt && Date.parse(expiresAt) > Date.now());
+function statusFrom(fields: FirestoreFields | undefined, user: Pick<FirebaseUser, "uid" | "email" | "name">): PassStatus {
+  const expiresAt = fields?.passExpiresAt?.timestampValue ?? null;
+  const requestStatus = fields?.requestStatus?.stringValue;
   return {
-    active,
+    active: Boolean(expiresAt && Date.parse(expiresAt) > Date.now()),
     expiresAt,
-    email: doc.fields?.email?.stringValue || user.email,
-    name: doc.fields?.displayName?.stringValue || user.name,
+    requestStatus: requestStatus === "approved" || requestStatus === "pending" ? requestStatus : null,
+    requestedAt: fields?.requestedAt?.timestampValue ?? null,
+    approvedAt: fields?.approvedAt?.timestampValue ?? null,
+    email: fields?.email?.stringValue || user.email,
+    name: fields?.displayName?.stringValue || user.name,
     uid: user.uid,
   };
 }
 
-function fieldsBody(user: FirebaseUser, expiresAt: string | null): { fields: FirestoreFields } {
-  return {
-    fields: {
-      email: { stringValue: user.email },
-      displayName: { stringValue: user.name },
-      updatedAt: { timestampValue: new Date().toISOString() },
-      passExpiresAt: expiresAt ? { timestampValue: expiresAt } : { nullValue: null },
-    },
-  };
+export async function passStatus(idToken: string, user: FirebaseUser): Promise<PassStatus> {
+  return statusFrom((await readUserDoc(idToken, user.uid))?.fields, user);
 }
 
-export async function grantPass(idToken: string, user: FirebaseUser): Promise<PassStatus> {
-  const doc = await readUserDoc(idToken, user.uid);
-  const currentExpiry = expiresFrom(doc.fields ?? undefined);
-  const base = currentExpiry && Date.parse(currentExpiry) > Date.now() ? Date.parse(currentExpiry) : Date.now();
-  const expiresAt = new Date(base + PASS_MS).toISOString();
-  const mask = ["email", "displayName", "updatedAt", "passExpiresAt"]
-    .map((field) => `updateMask.fieldPaths=${field}`)
-    .join("&");
-  const response = await fetch(
-    doc.exists
-      ? `${userDoc(user.uid)}?${mask}`
-      : `https://firestore.googleapis.com/v1/projects/${firebaseProjectId()}/databases/(default)/documents/users?documentId=${encodeURIComponent(user.uid)}`,
-    {
-      method: doc.exists ? "PATCH" : "POST",
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(fieldsBody(user, expiresAt)),
-    },
-  );
+async function writeUserDoc(idToken: string, uid: string, doc: FirestoreUserDoc | null, fields: FirestoreFields) {
+  const response = await fetch(`${documentsUrl()}:commit`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      writes: [{
+        update: { name: `${documentsPath()}/users/${uid}`, fields },
+        updateMask: { fieldPaths: Object.keys(fields) },
+        currentDocument: doc ? { updateTime: doc.updateTime } : { exists: false },
+      }],
+    }),
+  });
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "이용권을 저장하지 못했습니다.");
+    const body = await response.json().catch(() => null);
+    // Rules may reject a stale write before Firestore reports its failed precondition.
+    const changed = response.status === 403
+      && (await readUserDoc(idToken, uid))?.updateTime !== doc?.updateTime;
+    if (changed || response.status === 409 || body?.error?.status === "FAILED_PRECONDITION") {
+      throw new AccessError(409, "이용 상태가 변경되었습니다. 현재 상태를 다시 확인해 주세요.");
+    }
+    throw new Error("이용 정보를 저장하지 못했습니다.");
   }
-  return passStatus(idToken, user);
+  return { ...doc?.fields, ...fields };
+}
+
+export async function requestAccess(idToken: string, user: FirebaseUser): Promise<PassStatus> {
+  const doc = await readUserDoc(idToken, user.uid);
+  const current = statusFrom(doc?.fields, user);
+  if (current.active || current.requestStatus === "pending") return current;
+  const now = new Date().toISOString().replace(".000Z", "Z");
+  const updated = await writeUserDoc(idToken, user.uid, doc, {
+    email: { stringValue: user.email },
+    displayName: { stringValue: user.name },
+    updatedAt: { timestampValue: now },
+    requestStatus: { stringValue: "pending" },
+    requestedAt: { timestampValue: now },
+  });
+  return statusFrom(updated, user);
+}
+
+export async function approveAccess(idToken: string, approver: FirebaseUser, uid: string, requestedAt: string, days: number) {
+  const now = Date.now();
+  const expiryTime = now + days * DAY_MS;
+  if (!Number.isSafeInteger(days) || days <= 0 || expiryTime >= FIRESTORE_TIME_LIMIT) {
+    throw new AccessError(400, "이용 기간을 유효한 일수로 입력해 주세요.");
+  }
+
+  const doc = await readUserDoc(idToken, uid);
+  const current = statusFrom(doc?.fields, { uid, email: "", name: "" });
+  if (current.requestStatus !== "pending" || current.requestedAt !== requestedAt) {
+    throw new AccessError(409, "승인 대기 중인 신청이 변경되었습니다. 신청 목록을 다시 확인해 주세요.");
+  }
+  const approvedAt = new Date(now).toISOString();
+  const updated = await writeUserDoc(idToken, uid, doc, {
+    requestStatus: { stringValue: "approved" },
+    updatedAt: { timestampValue: approvedAt },
+    approvedAt: { timestampValue: approvedAt },
+    approvedBy: { stringValue: approver.uid },
+    approvedDays: { integerValue: String(days) },
+    passExpiresAt: { timestampValue: new Date(expiryTime).toISOString() },
+  });
+  return statusFrom(updated, { uid, email: "", name: "" });
+}
+
+export function isUserId(value: string) {
+  return value.length >= 1 && value.length <= 128 && !value.includes("/") && value !== "." && value !== "..";
+}
+
+export async function pendingRequests(idToken: string, after: string | null) {
+  const pageSize = 50;
+  const response = await fetch(`${documentsUrl()}:runQuery`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "users" }],
+        where: { fieldFilter: { field: { fieldPath: "requestStatus" }, op: "EQUAL", value: { stringValue: "pending" } } },
+        orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+        limit: pageSize + 1,
+        ...(after && { startAt: { values: [{ referenceValue: `${documentsPath()}/users/${after}` }], before: false } }),
+      },
+    }),
+  });
+  if (!response.ok) throw new Error("신청 목록을 읽지 못했습니다.");
+  const rows = (await response.json()) as { document?: FirestoreUserDoc & { name: string } }[];
+  const pending = rows.flatMap(({ document }) => {
+    if (!document) return [];
+    const uid = document.name.split("/").pop()!;
+    const { email, name, requestedAt } = statusFrom(document.fields, { uid, email: "", name: "" });
+    return [{ uid, email, name, requestedAt }];
+  });
+  const requests = pending.slice(0, pageSize);
+  return { requests, nextCursor: pending.length > pageSize ? requests[pageSize - 1].uid : null };
 }
 
 export async function refreshFirebaseToken(refreshToken: string) {
@@ -167,7 +243,7 @@ export async function requireWriter(request: NextRequest): Promise<NextResponse 
     const pass = await passStatus(idToken, user);
     if (!pass.active) {
       return NextResponse.json(
-        { detail: "이용권이 없습니다. 사이트에서 30일 이용권을 받은 뒤 다시 시도해 주세요." },
+        { detail: "현재 이용할 수 없습니다. 사이트에서 신청 상태와 이용 기간을 확인해 주세요." },
         { status: 403 },
       );
     }

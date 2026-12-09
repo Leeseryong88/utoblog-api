@@ -1,170 +1,143 @@
 import { AccountLink } from "../components/AccountLink";
 
-const steps = [
-  {
-    title: "영상 주소를 넣습니다",
-    body: "프로그램에서 새 글쓰기를 누르고 유튜브 주소를 붙여넣습니다. 일반 영상, 짧은 영상, youtu.be 주소를 확인할 수 있습니다. 주소를 확인하면 제목과 썸네일이 나타납니다.",
-  },
-  {
-    title: "글의 방향을 고릅니다",
-    body: "가이드, 핵심 요약, 리뷰/후기 중에서 스타일을 고릅니다. 글 요청은 비워도 됩니다. 단계별로 쓰기, 완성 사진을 맨 위에 두기, 말투처럼 원하는 점을 적어도 됩니다.",
-  },
-  {
-    title: "글이 만들어지는 동안 기다립니다",
-    body: "AI가 영상을 처음부터 끝까지 보고 글과 장면 사진을 함께 준비합니다. 다른 화면으로 이동해도 작업은 계속됩니다. 긴 영상은 시간이 더 걸릴 수 있습니다.",
-  },
-  {
-    title: "글을 읽고 고칩니다",
-    body: "완성되면 편집 화면이 열립니다. 왼쪽 목차에서 문단으로 이동하고, 가운데에서 제목과 본문, 사진 설명을 직접 고칠 수 있습니다.",
-  },
+const topics = [
+  ["account", "계정 연결과 이용 신청"],
+  ["start", "첫 글 만들기"],
+  ["edit", "제목과 본문 편집"],
+  ["photo", "사진 교체와 장면 추가"],
+  ["save", "글 저장 및 다시 열기"],
+  ["copy", "네이버 블로그에 붙여넣기"],
+  ["faq", "자주 묻는 질문"],
 ];
 
 export default function HomePage() {
   return (
-    <>
-      <header className="top">
-        <div className="wrap">
-          <div className="mark">YT</div>
-          <div className="brand">유튜브 블로그 메이커</div>
-          <nav className="nav">
-            <a href="#start">글 만들기</a>
-            <a href="#edit">고치기</a>
-            <a href="#photo">사진</a>
-            <a href="#save">저장</a>
-            <a href="#copy">붙여넣기</a>
-            <AccountLink />
-          </nav>
+    <main className="wrap" id="main-content" tabIndex={-1}>
+      <section className="landing-hero" aria-labelledby="home-title">
+        <div className="hero-content">
+          <p className="platform">Windows 데스크톱 앱</p>
+          <h1 id="home-title">유튜브 영상 한 편,<br />블로그 글 한 편.</h1>
+          <p className="hero-lead">영상 주소를 넣으면 AI가 글 초안과 장면 사진을 준비합니다. 앱에서 다듬은 글을 네이버 블로그에 붙여넣으세요.</p>
+          <div className="actions">
+            <a className="button button-light" href="#account">처음 시작하기 <span aria-hidden="true">↓</span></a>
+            <AccountLink className="button button-outline-light" />
+          </div>
         </div>
-      </header>
-
-      <main className="wrap">
-        <section className="hero">
-          <p className="eyebrow">사용설명서</p>
-          <h1>유튜브 영상을 블로그 글로</h1>
-          <p className="lead">
-            영상 주소만 넣으면 AI가 영상을 끝까지 보고, 글과 장면 사진을 함께 만들어 줍니다.
-            완성된 글은 프로그램을 켠 채로 복사해 블로그에 붙여넣을 수 있습니다.
-          </p>
-          <p className="note">
-            이 주소는 프로그램이 글을 쓸 때 접속하는 서버입니다. 글 편집은 PC에 설치된
-            유튜브 블로그 메이커에서 합니다. 구글 계정으로 로그인한 뒤 이용권이 있는 계정만
-            프로그램에서 글을 만들 수 있습니다.
-          </p>
-        </section>
-
-        <section id="start">
-          <h2>글 만들기</h2>
-          <p className="section-lead">새 글쓰기부터 편집 화면이 열릴 때까지의 순서입니다.</p>
-          <div className="steps">
-            {steps.map((step, index) => (
-              <article className="step" key={step.title}>
-                <div className="num">{index + 1}</div>
-                <div>
-                  <h3>{step.title}</h3>
-                  <p>{step.body}</p>
-                </div>
-              </article>
-            ))}
+        <div className="hero-preview" aria-hidden="true">
+          <div className="preview-source">
+            <span className="preview-play"><span /></span>
+            <span>유튜브 영상 주소</span>
+            <span className="preview-source-action">확인</span>
           </div>
-        </section>
-
-        <section id="edit">
-          <h2>글 고치기</h2>
-          <p className="section-lead">편집 화면은 왼쪽 목차와 가운데 글로 이루어져 있습니다.</p>
-          <div className="cards two">
-            <article className="card">
-              <h3>목차</h3>
-              <p>왼쪽 목차에서 문단을 누르면 해당 위치로 이동합니다. 목차 폭은 경계선을 드래그해 조절합니다.</p>
-            </article>
-            <article className="card">
-              <h3>본문</h3>
-              <p>제목, 소제목, 본문, 사진 설명을 그 자리에서 고칩니다. 빈 문단을 추가하거나 문단 순서를 바꾸고 삭제할 수 있습니다.</p>
-            </article>
-            <article className="card">
-              <h3>AI로 다시 쓰기</h3>
-              <p>문단의 AI로 다시 쓰기를 누르면 그 장면 부근을 다시 보고 문단을 새로 씁니다. 마음에 들지 않으면 되돌리기로 이전 글로 돌아갑니다.</p>
-            </article>
-            <article className="card">
-              <h3>장면 더 넣기</h3>
-              <p>사진을 눌러 오른쪽 화면을 연 뒤, 원하는 장면에서 장면 표시하기를 누릅니다. 확인하면 그 장면으로 새 문단을 만들어 시간 순서에 넣습니다.</p>
-            </article>
+          <div className="preview-arrow">↓</div>
+          <div className="preview-editor">
+            <div className="preview-toolbar"><span /><span /><span /></div>
+            <div className="preview-page">
+              <div className="preview-writing">
+                <span>블로그 초안</span><i /><i /><i />
+              </div>
+              <div className="preview-image">
+                <span /><span /><span />
+              </div>
+            </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section id="photo">
-          <h2>사진 바꾸기</h2>
-          <p className="section-lead">오른쪽 영상 화면은 평소에는 숨겨져 있고, 글의 사진을 눌렀을 때만 나타납니다.</p>
-          <div className="cards">
-            <article className="card">
-              <h3>후보를 추가합니다</h3>
-              <p>영상에서 바꿀 화면을 찾은 다음 사진 후보 추가하기를 누릅니다. 이 버튼은 글의 사진을 바로 바꾸지 않고, 아래 후보 목록에만 넣습니다.</p>
-            </article>
-            <article className="card">
-              <h3>후보 중에서 고릅니다</h3>
-              <p>오른쪽 아래의 사진 후보를 누르면 그 사진이 글에 들어갑니다. 5초 앞뒤나 원하는 시간을 입력해 다른 장면의 후보를 더 뽑을 수도 있습니다.</p>
-            </article>
-            <article className="card">
-              <h3>선택을 해제합니다</h3>
-              <p>사진이 선택된 상태에서 글 본문을 누르면 선택 표시가 사라지고 오른쪽 화면도 닫힙니다.</p>
-            </article>
-          </div>
-        </section>
-
-        <section id="save">
-          <h2>저장과 닫기</h2>
-          <p className="section-lead">고친 내용은 저장을 누르기 전까지 자동으로 저장되지 않습니다.</p>
-          <div className="cards two">
-            <article className="card">
-              <h3>저장</h3>
-              <p>위쪽의 저장을 누르거나 Ctrl+S로 현재 글을 저장합니다. 저장된 글은 내 글 목록에서 다시 열 수 있습니다.</p>
-            </article>
-            <article className="card">
-              <h3>닫기</h3>
-              <p>수정한 뒤 닫기를 누르면 저장하고 닫기, 그냥 닫기, 취소 중에서 고릅니다. 그냥 닫기를 고르면 이번 수정은 사라집니다. 수정이 없으면 바로 닫힙니다.</p>
-            </article>
-          </div>
-        </section>
-
-        <section id="copy">
-          <h2>블로그에 붙여넣기</h2>
-          <p className="section-lead">복사를 누른 뒤 네이버 글쓰기에 붙여넣습니다.</p>
-          <div className="card">
-            <p>
-              복사를 누른 뒤 네이버 글쓰기에 붙여넣습니다. 사진이 함께 불러와지려면 이 프로그램이
-              켜져 있어야 합니다.
-            </p>
-          </div>
-        </section>
-
-        <section id="notes">
-          <h2>알아두면 좋은 점</h2>
-          <div className="card">
+      <div className="guide-layout">
+        <aside className="guide-sidebar">
+          <nav aria-labelledby="contents-title">
+            <h2 id="contents-title">사용 안내</h2>
             <ul>
-              <li>라이브 중인 영상은 방송이 끝난 뒤에 글로 만들어 주세요.</li>
-              <li>40분이 넘는 영상은 글을 쓰는 데 시간이 더 걸립니다.</li>
-              <li>내 글 목록에서 제목으로 글을 찾고, 필요 없는 글은 삭제할 수 있습니다.</li>
-              <li>글을 쓰는 중에 다른 화면으로 가도 작업은 계속되고, 끝나면 알려 줍니다.</li>
+              {topics.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}
             </ul>
-          </div>
-        </section>
+          </nav>
+        </aside>
 
-        <section id="account">
-          <h2>로그인과 이용권</h2>
-          <p className="section-lead">프로그램과 이 사이트가 같은 구글 계정을 사용합니다.</p>
-          <div className="cards two">
-            <article className="card">
-              <h3>구글 로그인</h3>
-              <p>사이트와 프로그램 모두 구글 계정으로 로그인합니다. 프로그램에서 로그인 버튼을 누르면 브라우저가 열리고, 로그인이 끝나면 프로그램으로 돌아옵니다.</p>
-            </article>
-            <article className="card">
-              <h3>30일 이용권</h3>
-              <p>내 이용권에서 결제하기를 누르면 실제 결제 없이 30일 이용권이 적용됩니다. 이용권이 있는 동안만 프로그램에서 새 글을 만들 수 있습니다.</p>
-            </article>
-          </div>
-        </section>
+        <div className="guide-content">
+          <section className="guide-section" id="account">
+            <h2>시작하기 전에</h2>
+            <p className="section-lead">Windows에 유튜브 블로그 메이커를 설치한 뒤, 아래 순서대로 계정을 연결하세요.</p>
+            <ol className="setup-steps">
+              <li>
+                <h3>Google 계정으로 시작</h3>
+                <p>앱에서 <strong>구글로 로그인</strong>을 눌러 브라우저를 여세요. 처음 사용하면 Google 로그인과 함께 계정이 만들어집니다.</p>
+              </li>
+              <li>
+                <h3>이용 신청하기</h3>
+                <p>이 사이트의 <strong>내 이용 상태</strong>에서 <strong>이용 신청하기</strong>를 누르세요. 관리자가 승인하면 정해진 기간 동안 앱을 사용할 수 있습니다.</p>
+              </li>
+              <li>
+                <h3>앱으로 돌아가기</h3>
+                <p>사이트와 앱에서 같은 Google 계정을 사용하세요. 승인 후에도 안내 화면이 남아 있으면 <strong>다시 확인</strong>을 누르세요.</p>
+              </li>
+            </ol>
+          </section>
 
-        <footer className="footer">유튜브 블로그 메이커 사용설명서</footer>
-      </main>
-    </>
+          <section className="guide-section" id="start">
+            <h2>첫 글 만들기</h2>
+            <ol className="instruction-list">
+              <li><strong>영상 확인.</strong> 앱에서 <strong>새 글쓰기</strong>를 누르고 유튜브 영상 주소를 붙여넣은 뒤 <strong>확인</strong>을 누르세요. 썸네일과 제목으로 원하는 영상인지 확인하세요.</li>
+              <li><strong>글 방향 선택.</strong> 따라 하기 쉬운 글은 <strong>가이드</strong>, 필요한 정보만 담으려면 <strong>핵심 요약</strong>, 후기 말투는 <strong>리뷰/후기</strong>를 선택하세요. 원하는 문체나 구성이 있으면 <strong>글 요청</strong>에 적으세요.</li>
+              <li><strong>초안 만들기.</strong> <strong>글 쓰기 시작</strong>을 누르세요. 긴 영상은 시간이 더 걸립니다. 앱 안에서 <strong>내 글</strong> 화면으로 이동해도 생성은 계속됩니다.</li>
+            </ol>
+          </section>
+
+          <section className="guide-section" id="edit">
+            <h2>제목과 본문 편집</h2>
+            <ul className="instruction-list">
+              <li>왼쪽 <strong>목차</strong>에서 문단으로 이동하고 제목, 소제목, 본문, 사진 설명을 직접 수정하세요. 문단을 추가하거나 순서를 바꿀 수도 있습니다.</li>
+              <li>특정 문단을 새로 쓰려면 <strong>AI로 다시 쓰기</strong>를 누르세요. 원하는 방향을 적을 수 있으며, 이전 글로 돌아가려면 <strong>되돌리기</strong>를 누르세요.</li>
+            </ul>
+          </section>
+
+          <section className="guide-section" id="photo">
+            <h2>사진 교체와 장면 추가</h2>
+            <p className="section-lead">본문의 사진을 누르면 오른쪽에 영상과 사진 후보가 열립니다.</p>
+            <ul className="instruction-list">
+              <li><strong>사진 교체.</strong> 영상에서 원하는 화면을 찾고 <strong>사진 후보 추가하기</strong>를 누르세요. 아래 후보를 선택하면 글의 사진이 바뀝니다.</li>
+              <li><strong>새 문단 추가.</strong> 영상에서 넣고 싶은 장면을 찾고 <strong>장면 표시하기</strong>, <strong>확인 (AI 글 생성)</strong> 순서로 누르세요. 새 문단은 영상 시간 순서에 맞춰 들어갑니다.</li>
+            </ul>
+          </section>
+
+          <section className="guide-section" id="save">
+            <h2>글 저장 및 다시 열기</h2>
+            <p>처음 만든 글은 <strong>내 글</strong>에 저장됩니다. 편집한 내용은 상단의 <strong>저장</strong>이나 <kbd>Ctrl</kbd> + <kbd>S</kbd>로 저장하세요. <strong>내 글</strong>에서 제목으로 검색해 이어서 편집할 수 있습니다.</p>
+            <p className="tip">수정한 글을 닫을 때는 <strong>저장하고 닫기</strong>를 선택하세요. <strong>그냥 닫기</strong>를 누르면 마지막 저장 이후의 수정이 사라집니다.</p>
+          </section>
+
+          <section className="guide-section" id="copy">
+            <h2>네이버 블로그에 붙여넣기</h2>
+            <ol className="instruction-list">
+              <li>편집 화면 상단의 <strong>복사</strong>를 누르세요.</li>
+              <li>네이버 블로그 글쓰기 화면을 열고 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으세요.</li>
+              <li>사진이 모두 표시될 때까지 Windows 앱을 켜 두세요.</li>
+            </ol>
+          </section>
+
+          <section className="guide-section" id="faq">
+            <h2>자주 묻는 질문</h2>
+            <div className="faq-list" id="notes">
+              <details>
+                <summary>처음인데 회원가입은 어디서 하나요?</summary>
+                <p><strong>로그인 / 가입</strong>에서 Google 계정을 선택하면 첫 로그인과 함께 가입됩니다. 다음에도 같은 계정으로 로그인하면 신청 상태와 이용 기간을 확인할 수 있습니다.</p>
+              </details>
+              <details>
+                <summary>승인됐는데 앱에서 글이 안 만들어져요.</summary>
+                <p>앱에 표시된 이메일이 사이트의 <strong>내 이용 상태</strong>에 표시된 이메일과 같은지 확인하세요. 계정이 같다면 앱에서 <strong>다시 확인</strong>을 누르세요. 다른 계정이면 앱에서 로그아웃한 뒤 승인된 계정으로 로그인하세요.</p>
+              </details>
+              <details>
+                <summary>어떤 유튜브 주소를 사용할 수 있나요?</summary>
+                <p>일반 동영상, Shorts, youtu.be 공유 주소를 사용할 수 있습니다. 라이브 방송은 끝난 뒤 시도하세요.</p>
+              </details>
+              <details>
+                <summary>붙여넣었는데 사진이 보이지 않아요.</summary>
+                <p>Windows 앱을 다시 열고, 글 편집 화면에서 <strong>복사</strong>를 누른 다음 네이버 블로그 글쓰기에 다시 붙여넣으세요. 사진이 보일 때까지 앱을 켜 두세요.</p>
+              </details>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
   );
 }

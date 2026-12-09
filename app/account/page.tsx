@@ -1,97 +1,167 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { signOut, type User } from "firebase/auth";
+import { useAuthSession } from "../../components/AuthSession";
 import { clientAuth } from "../../lib/firebase-client";
+import type { PassStatus } from "../../lib/access";
 
-type Pass = { active: boolean; expiresAt: string | null; email: string; name: string };
+const dateFormat = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Asia/Seoul",
+});
 
-function formatExpiry(value: string | null): string {
-  if (!value) return "없음";
-  return new Intl.DateTimeFormat("ko-KR", {
-    dateStyle: "long",
-    timeStyle: "short",
-  }).format(new Date(value));
+type StatusView = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; pass: PassStatus };
+
+async function fetchStatus(user: User, signal?: AbortSignal, apply = false): Promise<PassStatus> {
+  const token = await user.getIdToken();
+  const response = await fetch(apply ? "/api/pass/request" : "/api/pass", {
+    method: apply ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal,
+  });
+  if (response.status === 401) throw new Error("로그인이 만료되었습니다. 로그아웃한 뒤 다시 로그인해 주세요.");
+  if (!response.ok) {
+    if (apply) throw new Error("이용 신청 결과를 확인하지 못했습니다. 상태를 다시 확인해 주세요.");
+    throw new Error("이용 상태를 불러오지 못했습니다. 다시 시도해 주세요.");
+  }
+  return response.json();
 }
 
-export default function AccountPage() {
-  const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [pass, setPass] = useState<Pass | null>(null);
+function AccessStatus({ user }: { user: User }) {
+  const [view, setView] = useState<StatusView>({ state: "loading" });
+  const [refresh, setRefresh] = useState(0);
+  const [busy, setBusy] = useState<"applying" | "signing-out" | null>(null);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function loadPass(current: User) {
-    const token = await current.getIdToken();
-    const response = await fetch("/api/pass", { headers: { Authorization: `Bearer ${token}` } });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || "이용권을 확인하지 못했습니다.");
-    setPass(data);
-  }
 
   useEffect(() => {
-    return onAuthStateChanged(clientAuth(), (current) => {
-      setUser(current);
-      if (!current) {
-        setPass(null);
-        return;
-      }
-      loadPass(current).catch((error: Error) => setMessage(error.message));
-    });
-  }, []);
-
-  async function grant() {
-    if (!user) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const token = await user.getIdToken();
-      const response = await fetch("/api/pass/grant", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+    const request = new AbortController();
+    fetchStatus(user, request.signal)
+      .then((pass) => setView({ state: "ready", pass }))
+      .catch((error: unknown) => {
+        if (!request.signal.aborted) {
+          setView({ state: "error", message: error instanceof Error ? error.message : "이용 상태를 불러오지 못했습니다." });
+        }
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "이용권을 적용하지 못했습니다.");
-      setPass(data);
-      setMessage("30일 이용권을 적용했습니다. 결제는 아직 연결하지 않았습니다.");
+    return () => request.abort();
+  }, [user, refresh]);
+
+  function reload() {
+    setView({ state: "loading" });
+    setRefresh((current) => current + 1);
+  }
+
+  async function apply() {
+    setBusy("applying");
+    try {
+      const pass = await fetchStatus(user, undefined, true);
+      setView({ state: "ready", pass });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "이용권을 적용하지 못했습니다.");
+      setView({ state: "error", message: error instanceof Error ? error.message : "이용 신청 결과를 확인하지 못했습니다." });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  if (user === undefined) {
-    return <main className="wrap"><section className="hero"><p className="lead">계정을 확인하고 있습니다.</p></section></main>;
+  async function logout() {
+    setBusy("signing-out");
+    setMessage("");
+    try {
+      await signOut(clientAuth());
+    } catch {
+      setMessage("로그아웃에 실패했습니다. 다시 시도해 주세요.");
+    } finally {
+      setBusy(null);
+    }
   }
 
-  if (!user) {
-    return (
-      <main className="wrap">
-        <section className="hero">
-          <h1>로그인이 필요합니다</h1>
-          <p className="lead">이용권을 확인하려면 구글 계정으로 로그인하세요.</p>
-          <a className="primary" href="/login">구글로 로그인</a>
-        </section>
-      </main>
-    );
-  }
+  const pass = view.state === "ready" ? view.pass : null;
+  const pending = pass?.requestStatus === "pending";
+  const mayApply = pass && !pass.active && !pending;
+  const heading = pass?.active ? "이용 가능" : pending ? "승인 대기 중" : pass?.expiresAt ? "이용 기간 만료" : "이용 신청이 필요합니다";
 
   return (
-    <main className="wrap">
-      <section className="hero">
-        <p className="eyebrow">내 이용권</p>
-        <h1>{pass?.active ? "이용할 수 있습니다" : "이용권이 없습니다"}</h1>
-        <p className="lead">
-          {user.displayName || user.email} 계정입니다.
-          {pass?.active ? ` 이용권은 ${formatExpiry(pass.expiresAt)}까지입니다.` : " 결제하기를 누르면 30일 이용권이 바로 적용됩니다."}
-        </p>
-        <div className="actions">
-          <button className="primary" type="button" onClick={grant} disabled={busy}>결제하기</button>
-          <button className="secondary" type="button" onClick={() => signOut(clientAuth())}>로그아웃</button>
-          <a className="secondary" href="/">설명서</a>
+    <>
+      <div className="identity">
+        <div><span>로그인한 계정</span><strong>{user.email || user.displayName || "Google 계정"}</strong></div>
+        <button className="text-button" type="button" disabled={Boolean(busy)} onClick={logout}>{busy === "signing-out" ? "로그아웃 중…" : "로그아웃"}</button>
+      </div>
+      {message && <p className="notice notice-error" role="alert">{message}</p>}
+
+      {view.state === "loading" && <p className="notice" role="status">이용 상태를 확인하고 있습니다.</p>}
+      {view.state === "error" && <p className="notice notice-error" role="alert">{view.message}</p>}
+      {pass && (
+        <div className={`status-card ${pass.active ? "status-active" : pending ? "status-pending" : ""}`} role="status">
+          <h2>{heading}</h2>
+          {pass.active ? (
+            <>
+              <p>{pass.approvedAt && <><time dateTime={pass.approvedAt}>{dateFormat.format(new Date(pass.approvedAt))}</time>부터<br /></>}
+                {pass.expiresAt && <><time dateTime={pass.expiresAt}>{dateFormat.format(new Date(pass.expiresAt))}</time>까지 (한국 시간)</>}
+              </p>
+              <p>Windows 앱에서 위 계정으로 새 글을 만들 수 있습니다.</p>
+            </>
+          ) : pending ? (
+            <>
+              <p>이용 신청이 접수되었습니다. 관리자가 승인하면 이곳에 이용 기간이 표시됩니다.</p>
+              {pass.requestedAt && <p>신청일 <time dateTime={pass.requestedAt}>{dateFormat.format(new Date(pass.requestedAt))}</time></p>}
+            </>
+          ) : (
+            <p>{pass.expiresAt ? "다시 이용하려면 새로 신청해 주세요." : "신청 후 관리자가 승인하면 안내된 기간 동안 앱을 사용할 수 있습니다."}</p>
+          )}
         </div>
-        {message ? <p className="note">{message}</p> : null}
-      </section>
+      )}
+
+      <div className="member-actions">
+        {mayApply && (
+          <button className="button button-primary" type="button" onClick={apply} disabled={Boolean(busy)}>
+            {busy === "applying" ? "이용 신청 중…" : "이용 신청하기"}
+          </button>
+        )}
+        {(pending || pass?.active || view.state === "error") && (
+          <button className="button button-secondary" type="button" onClick={reload} disabled={Boolean(busy)}>상태 다시 확인</button>
+        )}
+        {pass?.active && <Link className="button button-primary" href="/#start">첫 글 만들기 안내</Link>}
+      </div>
+    </>
+  );
+}
+
+export default function AccountPage() {
+  const { status, user } = useAuthSession();
+
+  return (
+    <main className="wrap member-main" id="main-content" tabIndex={-1}>
+      <Link className="back-link" href="/#account"><span aria-hidden="true">←</span> 시작 안내</Link>
+      <div className="member-layout">
+        <section className="member-card">
+          <h1>내 이용 상태</h1>
+          {status === "loading" ? (
+            <p className="notice" role="status">로그인 상태를 확인하고 있습니다.</p>
+          ) : status === "error" ? (
+            <p className="notice notice-error" role="alert">계정을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>
+          ) : user ? (
+            <AccessStatus key={user.uid} user={user} />
+          ) : (
+            <>
+              <p className="section-lead">Google로 로그인하면 이용 신청을 하거나 승인 상태를 확인할 수 있습니다.</p>
+              <div className="member-actions"><Link className="button button-primary" href="/login">로그인 / 가입</Link></div>
+            </>
+          )}
+        </section>
+
+        <aside className="member-guide">
+          <h2>이용 신청 안내</h2>
+          <ol className="instruction-list">
+            <li>앱에서 사용할 Google 계정으로 이용을 신청하세요.</li>
+            <li>관리자가 승인하면 이 화면에서 이용 기간을 확인할 수 있습니다.</li>
+            <li>Windows 앱에서 같은 계정으로 로그인하세요. 앱에 안내 화면이 표시되면 <strong>다시 확인</strong>을 누르세요.</li>
+          </ol>
+          <Link href="/#faq">자주 묻는 질문 <span aria-hidden="true">↗</span></Link>
+        </aside>
+      </div>
     </main>
   );
 }

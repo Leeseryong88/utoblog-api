@@ -1,58 +1,68 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Collection: users/{uid}
-    // email: string, displayName: string, updatedAt: timestamp, passExpiresAt: timestamp or null
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    function validProfile() {
-      return request.resource.data.keys().hasOnly(['email', 'displayName', 'updatedAt', 'passExpiresAt'])
-        && request.resource.data.email is string
-        && request.resource.data.email.size() <= 320
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() <= 120
-        && request.resource.data.updatedAt is timestamp
-        && request.resource.data.updatedAt <= request.time + duration.value(5, 'm')
-        && request.resource.data.updatedAt >= request.time - duration.value(5, 'm');
+    function isAdmin() {
+      return request.auth != null && request.auth.token.get('admin', false) == true;
     }
 
-    function currentExpiry() {
-      return resource != null
-        && resource.data.keys().hasAll(['passExpiresAt'])
-        && resource.data.passExpiresAt is timestamp
-        && resource.data.passExpiresAt > request.time
-        ? resource.data.passExpiresAt
-        : request.time;
+    function nearNow(time) {
+      return time is timestamp
+        && time >= request.time - duration.value(5, 'm')
+        && time <= request.time + duration.value(5, 'm');
     }
 
-    function passAllowed() {
-      return request.resource.data.passExpiresAt == null
-        || (
-          resource != null
-          && resource.data.passExpiresAt == request.resource.data.passExpiresAt
-        )
-        || (
-          request.resource.data.passExpiresAt is timestamp
-          && request.resource.data.passExpiresAt > request.time
-          && request.resource.data.passExpiresAt <= currentExpiry() + duration.value(30, 'd') + duration.value(2, 'm')
-        );
+    function validApplication() {
+      let data = request.resource.data;
+      return data.email is string
+        && data.email == request.auth.token.get('email', '')
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.requestStatus == 'pending'
+        && data.updatedAt == data.requestedAt
+        && nearNow(data.requestedAt);
     }
 
-    function isValidUser(uid) {
-      return isOwner(uid) && validProfile() && passAllowed();
+    function canApplyAgain() {
+      let previous = resource.data;
+      let expiry = previous.get('passExpiresAt', null);
+      return previous.get('requestStatus', '') != 'pending'
+        && (expiry == null || (expiry is timestamp && expiry <= request.time));
+    }
+
+    function validApproval() {
+      let data = request.resource.data;
+      return resource.data.get('requestStatus', '') == 'pending'
+        && data.diff(resource.data).affectedKeys().hasOnly([
+          'requestStatus', 'updatedAt', 'approvedAt', 'approvedBy', 'approvedDays', 'passExpiresAt'
+        ])
+        && data.requestStatus == 'approved'
+        && data.updatedAt == data.approvedAt
+        && nearNow(data.approvedAt)
+        && data.approvedBy == request.auth.uid
+        && data.approvedDays is int
+        && data.approvedDays > 0
+        && data.passExpiresAt == data.approvedAt + duration.value(data.approvedDays, 'd')
+        && data.passExpiresAt > request.time;
     }
 
     match /users/{uid} {
-      allow get: if isOwner(uid);
-      allow list: if false;
-      allow create, update: if isValidUser(uid);
-      allow delete: if false;
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin() && resource.data.requestStatus == 'pending';
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'updatedAt', 'requestStatus', 'requestedAt'])
+        && validApplication();
+      allow update: if (
+        isOwner(uid)
+        && canApplyAgain()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'displayName', 'updatedAt', 'requestStatus', 'requestedAt'
+        ])
+        && validApplication()
+      ) || (isAdmin() && validApproval());
     }
   }
 }
