@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signOut, type User } from "firebase/auth";
 import { useAuthSession } from "../../components/AuthSession";
+import { DownloadButton } from "../../components/DownloadButton";
 import { clientAuth } from "../../lib/firebase-client";
 import type { PassStatus } from "../../lib/access";
 
@@ -115,6 +116,7 @@ function AccessStatus({ user }: { user: User }) {
       )}
 
       <div className="member-actions">
+        <DownloadButton className="button button-secondary" />
         {mayApply && (
           <button className="button button-primary" type="button" onClick={apply} disabled={Boolean(busy)}>
             {busy === "applying" ? "이용 신청 중…" : "이용 신청하기"}

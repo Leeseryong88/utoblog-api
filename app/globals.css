@@ -116,7 +116,10 @@ strong { font-weight: 750; color: var(--ink); }
 .button-light:hover { background: #e9f9c0; }
 .button-outline-light { color: #fff; border-color: #8db09d; background: transparent; }
 .button-outline-light:hover { background: #2c5644; }
-.actions, .member-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.actions, .member-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; align-items: center; }
+.download-control { display: inline-grid; justify-items: start; gap: 6px; }
+.download-note { color: #852d24; font-size: 13px; font-weight: 700; }
+.download-note-light { color: #ffe1dc; }
 
 .landing-hero {
   display: grid;

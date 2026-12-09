@@ -1,4 +1,5 @@
 import { AccountLink } from "../components/AccountLink";
+import { DownloadButton } from "../components/DownloadButton";
 
 const topics = [
   ["account", "계정 연결과 이용 신청"],
@@ -19,7 +20,8 @@ export default function HomePage() {
           <h1 id="home-title">유튜브 영상 한 편,<br />블로그 글 한 편.</h1>
           <p className="hero-lead">영상 주소를 넣으면 AI가 글 초안과 장면 사진을 준비합니다. 앱에서 다듬은 글을 네이버 블로그에 붙여넣으세요.</p>
           <div className="actions">
-            <a className="button button-light" href="#account">처음 시작하기 <span aria-hidden="true">↓</span></a>
+            <DownloadButton className="button button-light" loggedOutClassName="button button-light" tone="light" />
+            <a className="button button-outline-light" href="#account">처음 시작하기 <span aria-hidden="true">↓</span></a>
             <AccountLink className="button button-outline-light" />
           </div>
         </div>
@@ -57,7 +59,7 @@ export default function HomePage() {
         <div className="guide-content">
           <section className="guide-section" id="account">
             <h2>시작하기 전에</h2>
-            <p className="section-lead">Windows에 유튜브 블로그 메이커를 설치한 뒤, 아래 순서대로 계정을 연결하세요.</p>
+            <p className="section-lead">첫 화면에서 Windows 설치 파일을 받으세요. 로그인한 회원만 받을 수 있습니다. 설치한 뒤 아래 순서대로 계정을 연결하세요.</p>
             <ol className="setup-steps">
               <li>
                 <h3>Google 계정으로 시작</h3>
