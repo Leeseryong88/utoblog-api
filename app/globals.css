@@ -126,8 +126,29 @@ strong { font-weight: 750; color: var(--ink); }
 .button-outline-light { color: #fff9ec; border-color: #a4a38c; background: transparent; }
 .button-outline-light:hover:not(:disabled) { background: #454e38; }
 .member-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; align-items: center; }
-.account-tools { display: grid; justify-items: start; gap: 12px; margin-top: 24px; }
+.account-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; }
 .credit-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0; }
+.credit-form-inline { flex-wrap: nowrap; align-items: center; }
+.credit-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.credit-inline input {
+  width: 96px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
 .credit-form .request-meta { flex-basis: 100%; margin: 0; }
 .download-control { display: inline-grid; justify-items: start; gap: 6px; }
 .download-note { color: #852d24; font-size: 13px; font-weight: 700; }

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signOut, type User } from "firebase/auth";
 import { useAuthSession } from "../../components/AuthSession";
-import { DownloadButton } from "../../components/DownloadButton";
 import { clientAuth } from "../../lib/firebase-client";
 import type { PassStatus } from "../../lib/access";
 
@@ -156,10 +155,9 @@ function AccessStatus({ user }: { user: User }) {
       )}
 
       <div className="account-tools">
-        {pass?.registered && <DownloadButton className="button button-secondary" />}
         {mayApply && (
-          <form className="credit-form" onSubmit={(event) => { event.preventDefault(); void apply(); }}>
-            <label className="day-field" htmlFor="request-credits">
+          <form className="credit-form credit-form-inline" onSubmit={(event) => { event.preventDefault(); void apply(); }}>
+            <label className="credit-inline" htmlFor="request-credits">
               신청 크레딧
               <input
                 id="request-credits"
