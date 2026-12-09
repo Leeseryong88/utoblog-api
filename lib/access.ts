@@ -388,18 +388,26 @@ export async function searchUsers(idToken: string, rawQuery: string) {
   return { users: [...found.values()].slice(0, 20) };
 }
 
-export async function listMembers(idToken: string, after: string | null) {
+export async function listMembers(idToken: string, pageToken: string | null) {
   const pageSize = 10;
-  if (after && !isUserId(after)) throw new AccessError(400, "회원 목록 위치를 확인해 주세요.");
-  const documents = await runUserQuery(idToken, {
-    from: [{ collectionId: "users" }],
-    orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
-    limit: pageSize + 1,
-    ...(after ? { startAt: { values: [{ referenceValue: `${documentsPath()}/users/${after}` }], before: false } } : {}),
+  const url = new URL(`${documentsUrl()}/users`);
+  url.searchParams.set("pageSize", String(pageSize));
+  if (pageToken) url.searchParams.set("pageToken", pageToken);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${idToken}` },
+    cache: "no-store",
   });
-  const members = documents.map((document) => memberFrom(document.name.split("/").pop()!, document.fields));
-  const users = members.slice(0, pageSize);
-  return { users, nextCursor: members.length > pageSize ? users.at(-1)?.uid ?? null : null };
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    console.error("firestore list failed", response.status, body?.error?.status, body?.error?.message);
+    throw new AccessError(502, "회원 정보를 불러오지 못했습니다.");
+  }
+  const data = await response.json() as { documents?: FirestoreQueryDoc[]; nextPageToken?: string };
+  const documents = Array.isArray(data.documents) ? data.documents : [];
+  return {
+    users: documents.map((document) => memberFrom(document.name.split("/").pop()!, document.fields)),
+    nextCursor: data.nextPageToken || null,
+  };
 }
 
 export async function pendingRequests(idToken: string, after: string | null) {

@@ -76,6 +76,7 @@ function Queue({ user }: { user: User }) {
   const [memberCursor, setMemberCursor] = useState<string | null>(null);
   const [memberHistory, setMemberHistory] = useState<Array<string | null>>([null]);
   const [membersLoading, setMembersLoading] = useState(true);
+  const [membersFailed, setMembersFailed] = useState(false);
   const [listMode, setListMode] = useState<"all" | "search">("all");
   const [searching, setSearching] = useState(false);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -103,6 +104,7 @@ function Queue({ user }: { user: User }) {
   async function openMembers(after: string | null, history: Array<string | null>) {
     setMembersLoading(true);
     setListMode("all");
+    setMembersFailed(false);
     try {
       const token = await user.getIdToken();
       const queryText = after ? `?after=${encodeURIComponent(after)}` : "";
@@ -118,6 +120,7 @@ function Queue({ user }: { user: User }) {
       setMemberHistory(history);
       setSelectedUid((current) => users.some((item) => item.uid === current) ? current : null);
     } catch (error) {
+      setMembersFailed(true);
       setMessageTone("error");
       setMessage(error instanceof Error ? error.message : "회원 목록을 불러오지 못했습니다.");
     } finally {
@@ -164,6 +167,7 @@ function Queue({ user }: { user: User }) {
     }
     setSearching(true);
     setMessage("");
+    setMembersFailed(false);
     try {
       const token = await user.getIdToken();
       const response = await fetch(`/api/admin/users?q=${encodeURIComponent(keyword)}`, {
@@ -177,6 +181,7 @@ function Queue({ user }: { user: User }) {
       setListMode("search");
       setSelectedUid((current) => users.some((item) => item.uid === current) ? current : null);
     } catch (error) {
+      setMembersFailed(true);
       setMessageTone("error");
       setMessage(error instanceof Error ? error.message : "사용자를 검색하지 못했습니다.");
     } finally {
@@ -295,7 +300,7 @@ function Queue({ user }: { user: User }) {
       )}
       {message && <p className={`notice ${messageTone === "error" ? "notice-error" : "notice-ok"}`} role={messageTone === "error" ? "alert" : "status"}>{message}</p>}
       {membersLoading && <p className="notice" role="status">{listMode === "search" ? "회원을 검색하고 있습니다." : "회원 목록을 불러오고 있습니다."}</p>}
-      {!membersLoading && members.length === 0 && <p className="notice" role="status">{listMode === "search" ? "일치하는 회원이 없습니다." : "가입한 회원이 없습니다."}</p>}
+      {!membersLoading && !membersFailed && members.length === 0 && <p className="notice" role="status">{listMode === "search" ? "일치하는 회원이 없습니다." : "가입한 회원이 없습니다."}</p>}
       {members.length > 0 && (
         <ul className="member-list">
           {members.map((item) => {

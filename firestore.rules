@@ -35,38 +35,47 @@ service cloud.firestore {
       return resource.data.get('requestStatus', '') != 'pending';
     }
 
+    function whole(value) {
+      return value is int || (value is float && int(value) == value);
+    }
+
     function validCreditRequest() {
       let data = request.resource.data;
-      return data.requestStatus == 'pending'
-        && data.requestedCredits is int
-        && data.requestedCredits >= 20
-        && data.requestedCredits <= 100000
-        && data.updatedAt == data.requestedAt
-        && nearNow(data.requestedAt)
-        && data.diff(resource.data).affectedKeys().hasOnly([
-          'updatedAt', 'requestStatus', 'requestedAt', 'requestedCredits'
+      let changed = data.diff(resource.data).affectedKeys();
+      let amount = data.get('requestedCredits', 0);
+      return data.get('requestStatus', '') == 'pending'
+        && whole(amount)
+        && amount >= 20
+        && amount <= 100000
+        && data.get('updatedAt', request.time) == data.get('requestedAt', request.time)
+        && nearNow(data.get('requestedAt', request.time))
+        && !changed.hasAny([
+          'email', 'displayName', 'credits', 'termsVersion', 'privacyVersion',
+          'registeredAt', 'approvedAt', 'approvedBy', 'grantedCredits', 'passExpiresAt'
         ]);
     }
 
     function validConsumption() {
       let data = request.resource.data;
       let previousCredits = resource.data.get('credits', 0);
-      let spent = previousCredits - data.credits;
+      let nextCredits = data.get('credits', previousCredits);
+      let spent = previousCredits - nextCredits;
       return previousCredits is int
-        && data.credits is int
-        && data.credits >= 0
+        && nextCredits is int
+        && nextCredits >= 0
         && (spent == 20 || spent == 30 || spent == 50 || spent == 70 || spent == 100 || spent == 150)
         && data.diff(resource.data).affectedKeys().hasOnly(['credits', 'updatedAt'])
-        && nearNow(data.updatedAt);
+        && nearNow(data.get('updatedAt', request.time));
     }
 
     function validCreditGrant() {
       let data = request.resource.data;
       let previousCredits = resource.data.get('credits', 0);
-      let added = data.grantedCredits;
+      let added = data.get('grantedCredits', 0);
+      let nextCredits = data.get('credits', previousCredits);
       let keys = data.diff(resource.data).affectedKeys();
       let fulfilling = resource.data.get('requestStatus', '') == 'pending'
-        && data.requestStatus == 'approved'
+        && data.get('requestStatus', '') == 'approved'
         && keys.hasOnly([
           'credits', 'updatedAt', 'requestStatus', 'approvedAt', 'approvedBy', 'grantedCredits'
         ]);
@@ -79,12 +88,12 @@ service cloud.firestore {
         && added is int
         && added > 0
         && added <= 100000
-        && data.credits is int
-        && data.credits == previousCredits + added
-        && data.credits <= 1000000
-        && data.updatedAt == data.approvedAt
-        && nearNow(data.approvedAt)
-        && data.approvedBy == request.auth.uid;
+        && nextCredits is int
+        && nextCredits == previousCredits + added
+        && nextCredits <= 1000000
+        && data.get('updatedAt', request.time) == data.get('approvedAt', request.time)
+        && nearNow(data.get('approvedAt', request.time))
+        && data.get('approvedBy', '') == request.auth.uid;
     }
 
     match /users/{uid} {
@@ -92,9 +101,9 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isOwner(uid)
         && validRegistration();
-      allow update: if (isOwner(uid) && canRequestCredits() && validCreditRequest())
-        || (isOwner(uid) && validConsumption())
-        || (isAdmin() && validCreditGrant());
+      allow update: if isOwner(uid) && canRequestCredits() && validCreditRequest();
+      allow update: if isOwner(uid) && validConsumption();
+      allow update: if isAdmin() && validCreditGrant();
     }
   }
 }
