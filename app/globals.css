@@ -126,6 +126,9 @@ strong { font-weight: 750; color: var(--ink); }
 .button-outline-light { color: #fff9ec; border-color: #a4a38c; background: transparent; }
 .button-outline-light:hover:not(:disabled) { background: #454e38; }
 .member-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; align-items: center; }
+.account-tools { display: grid; justify-items: start; gap: 12px; margin-top: 24px; }
+.credit-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0; }
+.credit-form .request-meta { flex-basis: 100%; margin: 0; }
 .download-control { display: inline-grid; justify-items: start; gap: 6px; }
 .download-note { color: #852d24; font-size: 13px; font-weight: 700; }
 .download-note-light { color: #ffe1dc; }
@@ -254,6 +257,24 @@ kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; color
   font: inherit;
 }
 .queue-actions { margin-top: 12px; }
+.member-list { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.member-row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  font: inherit;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.member-row strong { color: var(--ink); font-size: 16px; }
+.member-row span { color: var(--muted); font-size: 14px; }
+.member-row.is-selected { border-color: var(--green); background: var(--mist); }
+.member-pager { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .request-list { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
 .request-item { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); }
 .request-item h2 { font-size: 18px; }

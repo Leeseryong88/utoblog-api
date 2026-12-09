@@ -206,7 +206,8 @@ async function writeUserDoc(
     if (changed || response.status === 409 || body?.error?.status === "FAILED_PRECONDITION") {
       throw new AccessError(409, "이용 상태가 변경되었습니다. 현재 상태를 다시 확인해 주세요.");
     }
-    throw new Error("이용 정보를 저장하지 못했습니다.");
+    console.error("firestore write failed", response.status, body?.error?.status, body?.error?.message);
+    throw new AccessError(response.status === 403 ? 403 : 502, "이용 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
   }
   return { ...doc?.fields, ...fields };
 }
@@ -247,8 +248,6 @@ export async function requestAccess(idToken: string, user: FirebaseUser, credits
   if (current.requestStatus === "pending") return current;
   const now = new Date().toISOString();
   const updated = await writeUserDoc(idToken, user.uid, doc, {
-    email: { stringValue: user.email },
-    displayName: { stringValue: doc.fields?.registeredAt ? current.name : user.name },
     updatedAt: { timestampValue: now },
     requestStatus: { stringValue: "pending" },
     requestedAt: { timestampValue: now },
@@ -330,7 +329,11 @@ async function runUserQuery(idToken: string, structuredQuery: object): Promise<F
     headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ structuredQuery }),
   });
-  if (!response.ok) throw new Error("사용자를 검색하지 못했습니다.");
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    console.error("firestore query failed", response.status, body?.error?.status, body?.error?.message);
+    throw new AccessError(502, "회원 정보를 불러오지 못했습니다.");
+  }
   const rows = (await response.json()) as { document?: FirestoreQueryDoc }[];
   return rows.flatMap(({ document }) => document ? [document] : []);
 }
@@ -362,23 +365,41 @@ export async function searchUsers(idToken: string, rawQuery: string) {
     for (const document of documents) add(document.name.split("/").pop()!, document.fields);
   }
 
-  const documents = await runUserQuery(idToken, {
-    from: [{ collectionId: "users" }],
-    where: {
-      compositeFilter: {
-        op: "AND",
-        filters: [
-          { fieldFilter: { field: { fieldPath: "displayName" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: query } } },
-          { fieldFilter: { field: { fieldPath: "displayName" }, op: "LESS_THAN", value: { stringValue: `${query}\uf8ff` } } },
-        ],
+  try {
+    const documents = await runUserQuery(idToken, {
+      from: [{ collectionId: "users" }],
+      where: {
+        compositeFilter: {
+          op: "AND",
+          filters: [
+            { fieldFilter: { field: { fieldPath: "displayName" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: query } } },
+            { fieldFilter: { field: { fieldPath: "displayName" }, op: "LESS_THAN", value: { stringValue: `${query}\uf8ff` } } },
+          ],
+        },
       },
-    },
-    orderBy: [{ field: { fieldPath: "displayName" }, direction: "ASCENDING" }],
-    limit: 10,
-  });
-  for (const document of documents) add(document.name.split("/").pop()!, document.fields);
+      orderBy: [{ field: { fieldPath: "displayName" }, direction: "ASCENDING" }],
+      limit: 10,
+    });
+    for (const document of documents) add(document.name.split("/").pop()!, document.fields);
+  } catch (error) {
+    console.error("displayName search skipped", error);
+  }
 
   return { users: [...found.values()].slice(0, 20) };
+}
+
+export async function listMembers(idToken: string, after: string | null) {
+  const pageSize = 10;
+  if (after && !isUserId(after)) throw new AccessError(400, "회원 목록 위치를 확인해 주세요.");
+  const documents = await runUserQuery(idToken, {
+    from: [{ collectionId: "users" }],
+    orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+    limit: pageSize + 1,
+    ...(after ? { startAt: { values: [{ referenceValue: `${documentsPath()}/users/${after}` }], before: false } } : {}),
+  });
+  const members = documents.map((document) => memberFrom(document.name.split("/").pop()!, document.fields));
+  const users = members.slice(0, pageSize);
+  return { users, nextCursor: members.length > pageSize ? users.at(-1)?.uid ?? null : null };
 }
 
 export async function pendingRequests(idToken: string, after: string | null) {

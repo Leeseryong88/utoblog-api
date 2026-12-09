@@ -11,11 +11,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { uid } = await params;
     const input = await request.json().catch(() => null);
     if (!isUserId(uid) || typeof input?.credits !== "number") {
-      return NextResponse.json({ detail: "사용자와 추가할 횟수를 확인해 주세요." }, { status: 400 });
+      return NextResponse.json({ detail: "사용자와 추가할 크레딧을 확인해 주세요." }, { status: 400 });
     }
     return NextResponse.json(await grantCredits(idToken, user, uid, input.credits, null));
   } catch (error) {
     if (error instanceof AccessError) return NextResponse.json({ detail: error.message }, { status: error.status });
-    return NextResponse.json({ detail: "횟수를 추가하지 못했습니다. 다시 시도해 주세요." }, { status: 502 });
+    return NextResponse.json({ detail: "크레딧을 추가하지 못했습니다. 다시 시도해 주세요." }, { status: 502 });
   }
 }
