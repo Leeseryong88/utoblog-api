@@ -1,3 +1,5 @@
+import { AccountLink } from "../components/AccountLink";
+
 const steps = [
   {
     title: "영상 주소를 넣습니다",
@@ -30,6 +32,7 @@ export default function HomePage() {
             <a href="#photo">사진</a>
             <a href="#save">저장</a>
             <a href="#copy">붙여넣기</a>
+            <AccountLink />
           </nav>
         </div>
       </header>
@@ -44,7 +47,8 @@ export default function HomePage() {
           </p>
           <p className="note">
             이 주소는 프로그램이 글을 쓸 때 접속하는 서버입니다. 글 편집은 PC에 설치된
-            유튜브 블로그 메이커에서 합니다. 아래 내용은 그 프로그램의 사용 방법입니다.
+            유튜브 블로그 메이커에서 합니다. 구글 계정으로 로그인한 뒤 이용권이 있는 계정만
+            프로그램에서 글을 만들 수 있습니다.
           </p>
         </section>
 
@@ -141,6 +145,21 @@ export default function HomePage() {
               <li>내 글 목록에서 제목으로 글을 찾고, 필요 없는 글은 삭제할 수 있습니다.</li>
               <li>글을 쓰는 중에 다른 화면으로 가도 작업은 계속되고, 끝나면 알려 줍니다.</li>
             </ul>
+          </div>
+        </section>
+
+        <section id="account">
+          <h2>로그인과 이용권</h2>
+          <p className="section-lead">프로그램과 이 사이트가 같은 구글 계정을 사용합니다.</p>
+          <div className="cards two">
+            <article className="card">
+              <h3>구글 로그인</h3>
+              <p>사이트와 프로그램 모두 구글 계정으로 로그인합니다. 프로그램에서 로그인 버튼을 누르면 브라우저가 열리고, 로그인이 끝나면 프로그램으로 돌아옵니다.</p>
+            </article>
+            <article className="card">
+              <h3>30일 이용권</h3>
+              <p>내 이용권에서 결제하기를 누르면 실제 결제 없이 30일 이용권이 적용됩니다. 이용권이 있는 동안만 프로그램에서 새 글을 만들 수 있습니다.</p>
+            </article>
           </div>
         </section>
 

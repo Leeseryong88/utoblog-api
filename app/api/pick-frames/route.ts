@@ -3,12 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   asSeconds,
   asText,
-  authorized,
   createClient,
   formatTime,
   generateJson,
   imagePart,
 } from "../../../lib/gemini";
+import { requireWriter } from "../../../lib/access";
 
 export const maxDuration = 90;
 
@@ -33,9 +33,8 @@ const pickSchema = {
 };
 
 export async function POST(request: NextRequest) {
-  if (!authorized(request)) {
-    return NextResponse.json({ detail: "인증에 실패했습니다." }, { status: 401 });
-  }
+  const blocked = await requireWriter(request);
+  if (blocked) return blocked;
 
   let body: Record<string, unknown>;
   try {

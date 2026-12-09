@@ -150,6 +150,34 @@ p { margin: 0; }
 ul { margin: 8px 0 0; padding-left: 18px; }
 li + li { margin-top: 4px; }
 
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--blue);
+  color: white;
+}
+
+.secondary {
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+}
+
+button:disabled { opacity: .55; cursor: default; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
 .footer {
   margin-top: 48px;
   padding: 28px 0 40px;

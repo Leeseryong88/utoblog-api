@@ -3,5 +3,6 @@ node_modules
 .env
 .env.local
 .env*.local
+.firestore-model.md
 *.tsbuildinfo
 next-env.d.ts

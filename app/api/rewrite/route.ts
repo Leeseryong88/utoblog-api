@@ -3,12 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   asSeconds,
   asText,
-  authorized,
   createClient,
   formatTime,
   generateText,
   isYouTubeUrl,
 } from "../../../lib/gemini";
+import { requireWriter } from "../../../lib/access";
 
 export const maxDuration = 120;
 
@@ -38,15 +38,8 @@ function readOutline(value: unknown): OutlineItem[] {
 }
 
 export async function POST(request: NextRequest) {
-  if (!process.env.UTOBLOG_API_SECRET) {
-    return NextResponse.json(
-      { detail: "UTOBLOG_API_SECRET 환경 변수가 설정되지 않았습니다." },
-      { status: 500 },
-    );
-  }
-  if (!authorized(request)) {
-    return NextResponse.json({ detail: "인증에 실패했습니다." }, { status: 401 });
-  }
+  const blocked = await requireWriter(request);
+  if (blocked) return blocked;
 
   let body: Record<string, unknown>;
   try {

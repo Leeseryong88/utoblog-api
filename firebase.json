@@ -1,0 +1,22 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "database": "(default)",
+    "location": "asia-northeast3"
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "유튜브 블로그 메이커",
+        "supportEmail": "kidcap1001@gmail.com"
+      }
+    },
+    "authorizedDomains": [
+      "localhost",
+      "utoblog-api.vercel.app",
+      "utoblog-60e3d.firebaseapp.com",
+      "utoblog-60e3d.web.app"
+    ]
+  }
+}
